@@ -1386,5 +1386,84 @@
       }
     ],
     "flag": "svtEquipManaExchange"
+  },
+  {
+    "id": 9408990,
+    "collectionNo": 2509,
+    "name": "迦勒底之人",
+    "rarity": 5,
+    "cost": 12,
+    "face": "https://static.atlasacademy.io/CN/Faces/f_94089900.png",
+    "skills": [
+      {
+        "name": "迦勒底之人",
+        "condLimitCount": 0,
+        "funcs": [
+          {
+            "target": "ptFull",
+            "rate": 40,
+            "add": 0,
+            "eventId": 0,
+            "indiv": 0,
+            "applySupport": null,
+            "followerRate": null,
+            "tvals": [],
+            "andTvals": [
+              [
+                {
+                  "id": 301,
+                  "name": "alignmentChaotic"
+                },
+                {
+                  "id": 2858,
+                  "name": "standardClassServant"
+                }
+              ],
+              [
+                {
+                  "id": 2801200,
+                  "name": "unknown"
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "name": "迦勒底之人",
+        "condLimitCount": 4,
+        "funcs": [
+          {
+            "target": "ptFull",
+            "rate": 200,
+            "add": 0,
+            "eventId": 0,
+            "indiv": 0,
+            "applySupport": null,
+            "followerRate": null,
+            "tvals": [],
+            "andTvals": [
+              [
+                {
+                  "id": 301,
+                  "name": "alignmentChaotic"
+                },
+                {
+                  "id": 2858,
+                  "name": "standardClassServant"
+                }
+              ],
+              [
+                {
+                  "id": 2801200,
+                  "name": "unknown"
+                }
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "flag": "svtEquipManaExchange"
   }
 ]
