@@ -58292,6 +58292,21 @@
     },
     {
       "type": "extraPassive",
+      "servantId": 2801200,
+      "skillId": 960557,
+      "name": "恶之布满",
+      "eventId": 80044,
+      "rate": 1,
+      "add": 0,
+      "target": "self",
+      "startedAt": 946656000,
+      "endedAt": 2145888000,
+      "condQuestId": 1000822,
+      "condQuestPhase": 1,
+      "applySupportSvt": 1
+    },
+    {
+      "type": "extraPassive",
       "servantId": 3300100,
       "skillId": 940280,
       "name": "存在证明 EX",
