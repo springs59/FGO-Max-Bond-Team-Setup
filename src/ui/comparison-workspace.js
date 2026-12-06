@@ -3,6 +3,7 @@ import { servantBondForms, formUnlocked } from '../recommend.js'
 import { accountServantOf } from '../account.js'
 import { comparisonSnapshot } from '../comparison-state.js'
 import { matchRosterForm } from '../filter.js'
+import { moveGrandExtraCes } from '../grand-ces.js'
 import { searchServantForms, searchByName } from '../atlas.js'
 import { questPartyRules, minimumOwnCount, availableSystemSupports } from '../quest-party-rules.js'
 import { renderComparisonServant, renderComparisonEquipment } from './comparison-art.js'
@@ -15,12 +16,21 @@ export function copyComparisonTeam(plan = {}, name = '自选队伍') {
 }
 
 export function editComparisonSlot(team, position, patch) {
-  return {...team,slots:team.slots.map(s=>{
-    if(s.position!==position)return patch.isSupport===true?{...s,isSupport:false}:s
+  const target=team.slots.find(s=>s.position===position)
+  // Selecting the Grand tag moves the role instead of adding a second crowned
+  // member: the previous own grand loses the marker and hands its bonus CEs to
+  // the newly chosen slot.
+  const movingGrand=patch.isGrand===true&&target&&!target.isSupport&&!target.isGrand
+  const previousGrand=movingGrand?team.slots.find(s=>s.isGrand&&!s.isSupport&&s.position!==position):null
+  const slots=team.slots.map(s=>{
+    if(s.position!==position)return {...s,...(patch.isSupport===true?{isSupport:false}:{}),
+      ...(movingGrand&&s.isGrand&&!s.isSupport?{isGrand:false}:{})}
     return {...s,...patch,...(patch.isSupport===true?{svtId:0,svtArtKey:'',bondLv:0,ceBondId:0,portrait:false,supportKind:'friend',traitIds:[],className:'',label:'助战'}:{}),
       ...(patch.isGrand===false?{ceBondId:0,ceRewardId:0}:{}),
       ...(patch.svtId!==undefined?{isSupport:false,supportKind:''}:{}),position}
-  })}
+  })
+  if(movingGrand&&previousGrand)moveGrandExtraCes(slots.find(s=>s.position===previousGrand.position),slots.find(s=>s.position===position))
+  return {...team,slots}
 }
 
 export function swapComparisonSlots(team, from, to) {

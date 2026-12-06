@@ -18,6 +18,7 @@ import { equipmentDomainForParty } from './recommend.js'
 import { loadAppearance, saveAppearance, applyAppearance, appearancePalette, normalizeAppearance } from './ui/appearance.js'
 import { questPartyRules } from './quest-party-rules.js'
 import { resolveGrandSelection } from './grand-selection.js'
+import { moveGrandExtraCes } from './grand-ces.js'
 import { regionalBundle, validateRegionalSnapshot } from './regional-data.js'
 import { resolveServantState } from './servant-state.js'
 import { resolveCurrentActivity, nextActivityBoundary } from './rules/activity-rules.js'
@@ -2154,14 +2155,6 @@ function syncGrandSlots() {
     return
   }
   const prevGrand = state.slots.find((slot) => slot.isGrand && !slot.isSupport)
-  const bag = prevGrand
-    ? {
-        ceRewardId: prevGrand.ceRewardId,
-        ceRewardMlb: prevGrand.ceRewardMlb,
-        ceBondId: prevGrand.ceBondId,
-        ceBondMlb: prevGrand.ceBondMlb,
-      }
-    : null
   for (const slot of state.slots) slot.isGrand = false
   if (state.questType !== 'grand') return
   const support = state.slots.find((slot) => slot.isSupport)
@@ -2171,14 +2164,14 @@ function syncGrandSlots() {
     const pinned = state.slots.find((slot) => slot.position === chosen && !slot.isSupport && slot.filled)
     if (pinned) {
       pinned.isGrand = true
-      moveGrandExtraCes(prevGrand, pinned, bag)
+      moveGrandExtraCes(prevGrand, pinned)
       return
     }
   }
   const own = state.slots.filter((slot) => slot.filled && !slot.isSupport)
   const recommended=state.recommend?.ok&&state.recommend.slots?.find(s=>s.filled&&!s.isSupport&&s.isGrand)
   const selected= recommended&&own.find(s=>s.position===recommended.position&&s.svtId===recommended.svtId)
-  if(selected){selected.isGrand=true;moveGrandExtraCes(prevGrand,selected,bag);return}
+  if(selected){selected.isGrand=true;moveGrandExtraCes(prevGrand,selected);return}
   const crowned = own.find((slot) => {
     const rec = accountServantOf(state.account, slot.svtId)
     return rec && rec.isGrand
@@ -2188,35 +2181,7 @@ function syncGrandSlots() {
     own.find((slot) => slot.position <= 3) ||
     state.slots.find((slot) => !slot.isSupport && slot.position <= 3)
   if (hit) hit.isGrand = true
-  if (hit) moveGrandExtraCes(prevGrand, hit, bag)
-}
-
-function moveGrandExtraCes(from, to, bag) {
-  if (!from || !to || from === to) return
-  // The crowned slot must keep two bonus CEs (normal + reward). When the grand
-  // moves to a slot that has no normal CE, carry the old grand's normal CE over
-  // so the new grand is not left with only the reward CE.
-  if (!to.ceId && from.ceId) {
-    to.ceId = from.ceId
-    to.ceMlb = from.ceMlb
-    to.ceImgOk = from.ceImgOk
-    from.ceId = 0
-    from.ceMlb = true
-  }
-  if (to.ceRewardId) {
-    from.ceRewardId = 0
-  } else if (bag && bag.ceRewardId) {
-    to.ceRewardId = bag.ceRewardId
-    to.ceRewardMlb = bag.ceRewardMlb
-    from.ceRewardId = 0
-  }
-  if (to.ceBondId) {
-    from.ceBondId = 0
-  } else if (bag && bag.ceBondId) {
-    to.ceBondId = bag.ceBondId
-    to.ceBondMlb = bag.ceBondMlb
-    from.ceBondId = 0
-  }
+  if (hit) moveGrandExtraCes(prevGrand, hit)
 }
 
 function recWorkerUrl() {
@@ -3845,10 +3810,12 @@ function bind(app) {
               if (slot.isSupport) {
                 if (!slot.ceId && !slot.ceRewardId) slot.pinned = false
                 else upsertSlotPin(pinFromSlot(slot))
-              } else if (!slot.filled) {
+              } else if (!slot.filled || !slot.svtId) {
+                // Front slots start on the field without a servant. Pinning one
+                // locks the position empty, matching back-row empty slots and
+                // the explicit 锁定为空 flow instead of silently refusing.
+                if (!slot.svtId) slot.filled = false
                 upsertSlotPin(pinFromSlot(slot))
-              } else if (!slot.svtId) {
-                slot.pinned = false
               } else if ((state.slotPins || []).some((pin) => pin.svtId === slot.svtId && pin.position !== slot.position)) {
                 slot.pinned = false
                 state.recommend = { ok: false, error: '站位钉住不能重复从者' }

@@ -15,6 +15,26 @@ const moved=swapComparisonSlots(copy,1,4)
 assert.equal(moved.slots[3].svtId,1)
 assert.equal(team.slots[0].svtId,1)
 assert.ok(settleParty(moved.slots,options).total<settleParty(team.slots,options).total,'front/back relocation updates live settlement')
+const grandTeam=copyComparisonTeam({slots:[
+  {position:1,filled:true,svtId:1,bondLv:1,bondCap:10,ceId:101,ceBondId:201,ceRewardId:301,isGrand:true},
+  {position:2,filled:true,svtId:2,bondLv:1,bondCap:10},
+]},'冠位')
+const movedGrand=editComparisonSlot(grandTeam,2,{isGrand:true})
+assert.equal(movedGrand.slots.filter(s=>s.isGrand&&!s.isSupport).length,1,'selecting another Grand slot keeps a single own grand')
+assert.equal(movedGrand.slots[0].isGrand,false,'previous grand marker is cleared')
+assert.equal(movedGrand.slots[1].isGrand,true)
+assert.equal(movedGrand.slots[0].ceBondId,0)
+assert.equal(movedGrand.slots[0].ceRewardId,0)
+assert.equal(movedGrand.slots[0].ceId,0)
+assert.equal(movedGrand.slots[1].ceId,101,'normal CE follows the grand marker')
+assert.equal(movedGrand.slots[1].ceBondId,201,'bond CE follows the grand marker')
+assert.equal(movedGrand.slots[1].ceRewardId,301,'reward CE follows the grand marker')
+const supportGrand=editComparisonSlot(copyComparisonTeam({slots:[
+  {position:1,filled:true,svtId:1,bondLv:1,isGrand:true,ceBondId:201},
+  {position:6,filled:true,isSupport:true,svtId:2},
+]},'助战冠位'),6,{isGrand:true})
+assert.equal(supportGrand.slots[0].isGrand,true,'a support grand does not displace the own grand')
+assert.equal(supportGrand.slots[5].isGrand,true)
 assert.match(comparisonIssues(editComparisonSlot(team,2,{svtId:1,filled:true}),options).join(),/重复上场/)
 assert.match(comparisonIssues(editComparisonSlot(team,1,{svtArtKey:'c10'}),{...options,costLimit:1}).join(),/超过上限/)
 const support=editComparisonSlot(editComparisonSlot(team,6,{isSupport:true,filled:true}),3,{isSupport:true,filled:true})
