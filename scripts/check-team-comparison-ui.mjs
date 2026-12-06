@@ -35,25 +35,31 @@ try{
   await page.locator('#questPickerChange').click()
   await page.locator('#questCascadeBox summary').click()
   await page.locator('#questKind').selectOption('')
-  const ids=await page.evaluate(async()=>{
+  const {ids,cost}=await page.evaluate(async()=>{
     const servants=await(await fetch('./src/data/servants.json')).json(),ces=await(await fetch('./src/data/ces.json')).json()
     const {isPlayableServant,ceHasBondGain}=await import('./src/game-data.js')
     const {ceMilliLive}=await import('./src/solver/solver-index.js')
     const {servantBondForms}=await import('./src/recommend.js')
-    const groups=new Map(),support=ces.filter(ceHasBondGain)
-    for(const svt of servants.filter(s=>isPlayableServant(s)&&s.cost===3)) {
-      const key=support.map(c=>ceMilliLive(c,servantBondForms(svt)[0],true,true)).join(',')
-      if(!groups.has(key))groups.set(key,[]);groups.get(key).push(svt.id)
+    const support=ces.filter(ceHasBondGain),playable=servants.filter(isPlayableServant)
+    const costs=[...new Set(playable.map(s=>s.cost))].sort((a,b)=>a-b)
+    for(const cost of costs) {
+      const groups=new Map()
+      for(const svt of playable.filter(s=>s.cost===cost)) {
+        const key=support.map(c=>ceMilliLive(c,servantBondForms(svt)[0],true,true)).join(',')
+        if(!groups.has(key))groups.set(key,[]);groups.get(key).push(svt.id)
+      }
+      const best=[...groups.values()].sort((a,b)=>b.length-a.length)[0]||[]
+      if(best.length>=4) return {ids:best,cost}
     }
-    return [...groups.values()].sort((a,b)=>b.length-a.length)[0]
+    return {ids:[],cost:0}
   })
-  assert.ok(ids.length>=4)
+  assert.ok(ids.length>=4,`expected an equivalent-servant group of at least 4, got ${ids.length}`)
   const records=ids.map(id=>`array('svtId'=>${id},'status'=>2,'friendshipRank'=>1)`).join(',')
   const fixture=`<?php return array('cache'=>array('replaced'=>array('userSvtCollection'=>array(${records}))));`
   await page.locator('#accountFile').setInputFiles({name:'login.php',mimeType:'application/octet-stream',buffer:Buffer.from(fixture)})
   await page.locator('#modeAccount.active').waitFor()
   await page.locator('#base').fill('815');await page.locator('#base').blur()
-  await page.locator('#costLimit').fill('6');await page.locator('#costLimit').blur()
+  await page.locator('#costLimit').fill(String(cost*2));await page.locator('#costLimit').blur()
   await page.locator('#recommendNow').click()
   await page.locator('.bond-plan-groups').waitFor({timeout:30000})
   await page.locator('[data-score-export]:not([disabled])').waitFor({timeout:30000})
