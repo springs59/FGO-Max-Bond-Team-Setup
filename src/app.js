@@ -534,9 +534,20 @@ function upsertSlotPin(pin) {
 }
 
 function removeSlotPin(position) {
-  state.slotPins = (state.slotPins || []).filter((item) => item.position !== position)
   const slot = state.slots[position - 1]
-  if (slot) slot.pinned = false
+  const removed = (state.slotPins || []).find((item) => item.position === position)
+  state.slotPins = (state.slotPins || []).filter((item) => item.position !== position)
+  if (slot) {
+    slot.pinned = false
+    // Pinning an empty slot dims it by turning 上场 off. Release the pin to the
+    // state it had before pinning so front-row slots return to on-field.
+    if (slot.filledBeforePin !== undefined) {
+      slot.filled = slot.filledBeforePin
+      delete slot.filledBeforePin
+    } else if (removed?.empty) {
+      slot.filled = slot.position <= 3
+    }
+  }
   syncFrontIds()
 }
 
@@ -972,10 +983,11 @@ function recSuggest(kind, query, ids) {
 function grandCheckHtml(position, isSupport) {
   if (state.questType !== 'grand' || isSupport) return ''
   if (state.allowSupport && position === questPartyRules(currentQuestPayload()).supportPosition) return ''
-  const selected=currentGrandSelection(),explicit=Number(state.grandPosition)||0
-  if (explicit && explicit !== position) return ''
+  const selected=currentGrandSelection()
+  const slot=state.slots[position-1]
+  const checked=Boolean(slot?.isGrand)||selected.position===position
   const automatic=selected.automatic&&selected.position===position
-  return `<label class="check"><input data-grand-pos="${position}" type="checkbox" ${selected.position === position ? 'checked' : ''} ${automatic?'disabled':''} /><span>${automatic?'冠位 · 随固定位置自动关联':'冠位'}</span></label>`
+  return `<label class="check"><input data-grand-pos="${position}" type="checkbox" ${checked ? 'checked' : ''} ${automatic?'disabled':''} /><span>${automatic?'冠位 · 随固定位置自动关联':'冠位'}</span></label>`
 }
 
 function frontSuggest(pos) {
@@ -2161,7 +2173,10 @@ function syncGrandSlots() {
   if (support) support.isGrand = true
   const chosen = currentGrandSelection().position
   if (chosen) {
-    const pinned = state.slots.find((slot) => slot.position === chosen && !slot.isSupport && slot.filled)
+    // An explicit Grand position may be chosen before its servant is placed.
+    // Keep the marker and extra-CE layout on the selected slot even when empty
+    // so the checkbox, badge and layout never disagree.
+    const pinned = state.slots.find((slot) => slot.position === chosen && !slot.isSupport)
     if (pinned) {
       pinned.isGrand = true
       moveGrandExtraCes(prevGrand, pinned)
@@ -3744,6 +3759,8 @@ function bind(app) {
         slot.svtArtKey = el.dataset.art || ''
         applyArtToSlot(slot, svt, null)
         slot.svtImgOk = true
+        delete slot.filledBeforePin
+        if (slot.pinned) upsertSlotPin(pinFromSlot(slot))
         if (!slot.isSupport) {
           if (state.mode === 'account') {
             const rec = accountServantOf(state.account, svt.id)
@@ -3814,7 +3831,10 @@ function bind(app) {
                 // Front slots start on the field without a servant. Pinning one
                 // locks the position empty, matching back-row empty slots and
                 // the explicit 锁定为空 flow instead of silently refusing.
-                if (!slot.svtId) slot.filled = false
+                if (!slot.svtId) {
+                  if (slot.filledBeforePin === undefined) slot.filledBeforePin = slot.filled
+                  slot.filled = false
+                }
                 upsertSlotPin(pinFromSlot(slot))
               } else if ((state.slotPins || []).some((pin) => pin.svtId === slot.svtId && pin.position !== slot.position)) {
                 slot.pinned = false
@@ -3827,9 +3847,14 @@ function bind(app) {
               slot.pinned = false
             }
           }
-          if (el.dataset.k === 'filled' && !el.checked) {
-            slot.pinned = false
-            removeSlotPin(slot.position)
+          if (el.dataset.k === 'filled') {
+            // 上场 is an explicit choice; it must win over any saved pre-pin
+            // state so unpinning afterwards cannot flip it back.
+            delete slot.filledBeforePin
+            if (!el.checked) {
+              slot.pinned = false
+              removeSlotPin(slot.position)
+            }
           }
           if (el.dataset.k === 'isSupport' && el.checked) {
             state.slots.forEach((other) => {

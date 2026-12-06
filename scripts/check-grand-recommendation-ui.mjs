@@ -55,7 +55,30 @@ try{
  const optionalMissing=await fixture('optional','other-class');assert.ok(optionalMissing.plans.some(p=>p.grandRecommendation));assert.ok(optionalMissing.plans.some(p=>!p.slots.some(s=>s.isGrand)));
  const optional=await fixture('optional');assert.ok(optional.plans.some(p=>p.grandRecommendation));assert.ok(optional.plans.some(p=>!p.slots.some(s=>s.isGrand)))
  const ordinary=await fixture('ordinary');assert.ok(ordinary.plans.every(p=>!p.grandRecommendation&&!p.slots.some(s=>s.isGrand)))
+ // Grand checkbox, badge/layout and empty-slot pins stay in sync.
+ await page.evaluate(async()=>{
+  const h=window.__grandUI,s=h.state,{createGameData}=await import('/src/data-layer.js')
+  const servants=[1,2].map(id=>({id,collectionNo:id,name:'冠位勾选'+id,className:'saber',cost:1,rarity:3,traitIds:[id],forms:[{key:'default',label:'默认',cost:1,className:'saber',traitIds:[id]}]}))
+  Object.assign(s,{mode:'free',account:null,base:'100',costLimit:'10',allowSupport:false,solverMode:'bond',questType:'grand',questId:'77',questPhase:'1',questName:'冠位勾选回归',questClass:'saber',preferIds:[],lockIds:[],frontIds:[0,0,0],pinCes:[],pinSprites:[],grandPosition:0,slotPins:[],slots:s.slots.map(x=>({...x,filled:x.position<=3,svtId:x.position===1?1:0,isSupport:false,isGrand:false,pinned:false,ceId:0,ceBondId:0,ceRewardId:0}))})
+  Object.assign(s.data,{servants,ces:[],quests:[{id:77,phase:1,noSupport:true,restrictions:[]}],game:createGameData({servants,craftEssences:[],version:{region:'CN',dataVersion:'grand-check-regression'}}),bondBonuses:null,solverIndex:null,solutionIndex:null,factorIndex:null,joinedEffectIndex:null,curveIndex:null})
+  h.render()
+ })
+ const cardState=pos=>page.evaluate(pos=>{const c=document.querySelector(`.card[data-pos="${pos}"]`);return {grand:c.classList.contains('grand'),off:c.classList.contains('off'),checked:c.querySelector('[data-grand-pos]')?.checked??null,pinned:c.querySelector('[data-k="pinned"]')?.checked??null,filled:c.querySelector('[data-k="filled"]')?.checked??null}},pos)
+ assert.equal((await cardState(1)).grand,true)
+ assert.equal((await cardState(1)).checked,true,'automatic Grand marker must match its checkbox')
+ await page.evaluate(()=>{const el=document.querySelector('.card[data-pos="2"] [data-grand-pos]');el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}))})
+ assert.equal((await cardState(2)).grand,true,'explicit Grand position moves the marker')
+ assert.equal((await cardState(2)).checked,true)
+ assert.equal((await cardState(1)).grand,false)
+ assert.equal((await cardState(1)).checked,false)
+ await page.evaluate(()=>{const el=document.querySelector('.card[data-pos="3"] [data-k="pinned"]');el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}))})
+ assert.equal((await cardState(3)).off,true,'pinning an empty slot locks it visually')
+ assert.equal((await cardState(3)).pinned,true)
+ await page.evaluate(()=>{const el=document.querySelector('.card[data-pos="3"] [data-k="pinned"]');el.checked=false;el.dispatchEvent(new Event('change',{bubbles:true}))})
+ assert.equal((await cardState(3)).off,false,'unpinning restores the on-field slot')
+ assert.equal((await cardState(3)).filled,true)
+ assert.equal((await cardState(3)).pinned,false)
  for(const width of [320,390,834,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
  await page.screenshot({path:'ui-checks/grand-recommendation/result.png',fullPage:true});assert.deepEqual(errors,[])
- console.log(JSON.stringify({passed:true,scenarios:10,accountUnchanged:true,conditionalResult:true,rearGrandRetained:true,jsonAndArchive:true,offlineWarning:true,optionalOrdinary:true,responsive:true}))
+ console.log(JSON.stringify({passed:true,scenarios:11,accountUnchanged:true,conditionalResult:true,rearGrandRetained:true,jsonAndArchive:true,offlineWarning:true,optionalOrdinary:true,grandCheckboxSync:true,emptyPinRestore:true,responsive:true}))
 }finally{await browser?.close();server.kill()}
