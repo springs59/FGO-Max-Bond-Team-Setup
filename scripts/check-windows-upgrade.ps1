@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$installer = (Get-ChildItem native/desktop/release/*.exe | Select-Object -First 1).FullName
+$installer = (Get-ChildItem native/desktop/release/FGO-Bond-Windows-*.exe | Where-Object { $_.Name -notmatch '-no-update\.exe$' } | Select-Object -First 1).FullName
 $installDir = Join-Path $env:RUNNER_TEMP 'FGO-Upgrade-Test'
 $profileDir = Join-Path $env:RUNNER_TEMP 'FGO-Upgrade-Profile'
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null

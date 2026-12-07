@@ -48,6 +48,8 @@ def xml_attrs(b):
                 q=p+16+first+i*stride;k=strings[u32(b,q+4)];raw=u32(b,q+8);typ=b[q+15];v=u32(b,q+16)
                 attrs[k]=strings[raw] if raw!=0xffffffff else strings[v] if typ==3 else bool(v) if typ==0x12 else v
             if name in ['manifest','application']:out[name]=attrs
+            elif name=='uses-permission':out.setdefault('uses-permission',[]).append(attrs.get('name'))
+            elif name=='provider':out.setdefault('provider',[]).append(attrs.get('name'))
         p+=size
     return out
 def pe_versions(exe):
@@ -75,9 +77,28 @@ def verify():
             assert z.read(prefix+p)==Path(p).read_bytes(),('Bundled code differs',p)
         for p in ['src/ai-update.js','src/recommend.js','src/grand-selection.js','src/solver/score-team-enumerator.js','src/solver/quest-party-enumerator.js','src/solver/score-team-guidance.js','src/solver/score-team-priority-search.js','src/solver/score-team-phases.js','src/solver/score-team-worker.js','src/ui/score-team-results.js']:
             assert z.read(prefix+p)==Path(p).read_bytes(),('Bundled solver differs',p)
+        assert prefix+'native/shared/software-ui.js' in z.namelist(),'Standard build must keep the update UI'
     versions=pe_versions((ROOT/update['assets']['windows']['name']).read_bytes())
     assert all(value==version+'.0' for value in versions),versions
-    result={'version':version,'androidCode':code,'source':source,'apkCertificate':cert,'exeVersions':versions,'assets':update['assets'],'bundledFixesMatch':True,'checksumsMatch':True}
+    no_exe=ROOT/f'FGO-Bond-Windows-{version}-no-update.exe'
+    no_apk=ROOT/f'FGO-Bond-Android-{version}-no-update.apk'
+    assert no_exe.is_file(),'No-update Windows installer missing'
+    assert no_apk.is_file(),'No-update Android installer missing'
+    assert sha(no_exe)==sums[no_exe.name],'No-update Windows checksum mismatch'
+    assert sha(no_apk)==sums[no_apk.name],'No-update Android checksum mismatch'
+    assert certificate(no_apk.read_bytes())==CERT,'No-update APK signature differs'
+    with zipfile.ZipFile(no_apk) as z:
+        attrs=xml_attrs(z.read('AndroidManifest.xml'));m=attrs['manifest']
+        assert m['versionName']==version and m['versionCode']==code and m['package']=='cc.fgobond.app'
+        assert not attrs['application'].get('debuggable',False)
+        assert 'android.permission.REQUEST_INSTALL_PACKAGES' not in attrs.get('uses-permission',[]),'No-update APK still requests install permission'
+        providers=[name for name in attrs.get('provider',[]) if name]
+        assert not any(name.endswith('UpdateFileProvider') for name in providers),'No-update APK still ships the update file provider'
+        assert prefix+'native/shared/software-ui.js' not in z.namelist(),'No-update APK still ships the software-update UI'
+        assert b'software-update' not in z.read(prefix+'native/tasks.html'),'No-update APK still renders the software-update section'
+    no_versions=pe_versions(no_exe.read_bytes())
+    assert all(value==version+'.0' for value in no_versions),no_versions
+    result={'version':version,'androidCode':code,'source':source,'apkCertificate':cert,'exeVersions':versions,'assets':update['assets'],'noUpdate':{'windows':no_exe.name,'android':no_apk.name,'softwareUiRemoved':True,'installPermissionRemoved':True,'updateProviderRemoved':True},'bundledFixesMatch':True,'checksumsMatch':True}
     print('Actual installer verification: '+json.dumps(result,ensure_ascii=False))
     (ROOT/'verification.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 if __name__=='__main__':verify()

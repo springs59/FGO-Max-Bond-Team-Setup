@@ -4,6 +4,7 @@ src/data/.atlas-raw/
 *.zip
 
 native/site/
+native/site-no-update/
 native/desktop/node_modules/
 native/desktop/release/
 native/android/.gradle/

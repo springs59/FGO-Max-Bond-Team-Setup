@@ -21,11 +21,17 @@ let matrix
 try{const data=await readFile('generated/quest-matrix/index.json');matrix={path:'generated/quest-matrix/index.json',size:data.length,sha256:sha(data)}}catch{}
 await writeFile('generated/native-data-manifest.json',JSON.stringify({...manifest,...(matrix?{matrix}: {})})+'\n')
 if(process.argv.includes('--manifest-only'))process.exit(0)
-const dest='native/site'
+const noUpdate=process.argv.includes('--no-update')
+let dest='native/site'
+for(let i=0;i<process.argv.length;i++){const arg=process.argv[i];if(arg.startsWith('--out='))dest=arg.slice(6);else if(arg==='--out')dest=process.argv[++i]}
 await mkdir(dest,{recursive:true})
 for(const name of ['index.html','glossary.html','formation.html','src','generated']) await cp(name,`${dest}/${name}`,{recursive:true,filter:source=>!source.includes('/.atlas-raw')&&!source.includes('/.snapshot-staging')&&!source.endsWith('.test.js')&&!source.includes('generated/quest-matrix')})
 await mkdir(`${dest}/native`,{recursive:true})
-for(const name of ['tasks.html','tasks.css','host.html','shared'])await cp(`native/${name}`,`${dest}/native/${name}`,{recursive:true})
+for(const name of ['tasks.css','host.html'])await cp(`native/${name}`,`${dest}/native/${name}`,{recursive:true})
+await cp('native/shared',`${dest}/native/shared`,{recursive:true,filter:source=>!noUpdate||!source.endsWith('software-ui.js')})
+let tasks=await readFile('native/tasks.html','utf8')
+if(noUpdate)tasks=tasks.replace(/\s*<section class="card software-update"[\s\S]*?<\/section>/,'').replace(/\s*<script type="module" src="\.\/shared\/software-ui\.js"><\/script>/,'')
+await writeFile(`${dest}/native/tasks.html`,tasks)
 await mkdir(`${dest}/docs`,{recursive:true})
 await cp('docs/manual',`${dest}/docs/manual`,{recursive:true})
-console.log(`Native assets: ${files.length} files, ${Math.round(files.reduce((s,f)=>s+f.size,0)/1024/1024)} MiB, ${manifest.id.slice(0,12)}`)
+console.log(`Native assets${noUpdate?' (no software update)':''}: ${files.length} files, ${Math.round(files.reduce((s,f)=>s+f.size,0)/1024/1024)} MiB, ${manifest.id.slice(0,12)} -> ${dest}`)
