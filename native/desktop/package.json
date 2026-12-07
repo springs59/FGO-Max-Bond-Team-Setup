@@ -9,6 +9,8 @@
   "scripts": {
     "start": "electron .",
     "pack": "electron-builder --win nsis --x64",
+    "pack:no-update:dir": "electron-builder --win --x64 --dir --config electron-builder.no-update.cjs",
+    "pack:no-update": "electron-builder --win nsis --x64 --config electron-builder.no-update.cjs",
     "smoke": "electron . --smoke",
     "test-data": "node data-tests.mjs"
   },
@@ -27,6 +29,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "software-update.cjs",
       "updater.cjs",
       "update-fetch.cjs",
       "query-export.cjs",

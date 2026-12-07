@@ -2,7 +2,7 @@ name: Build desktop and Android apps
 on:
   push:
     branches: ['verify/**']
-    paths: ['native/**', 'src/**/*.js', 'src/**/*.css', 'index.html', 'scripts/build-native-assets.mjs', 'scripts/build-native-update.mjs', 'scripts/check-android-upgrade.sh', 'scripts/check-windows-upgrade.ps1', 'scripts/sign-android-release.sh', 'docs/native-release.md', '.github/workflows/native-apps.yml']
+    paths: ['native/**', 'src/**/*.js', 'src/**/*.css', 'index.html', 'scripts/build-native-assets.mjs', 'scripts/build-native-update.mjs', 'scripts/check-android-upgrade.sh', 'scripts/check-windows-upgrade.ps1', 'scripts/check-windows-no-update.ps1', 'scripts/verify-native-release.py', 'scripts/sign-android-release.sh', 'docs/native-release.md', '.github/workflows/native-apps.yml']
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -66,6 +66,8 @@ jobs:
           ANDROID_VERSION_CODE: ${{ needs.version.outputs.android_code }}
         run: python scripts/prepare-native-version.py --version "$env:RELEASE_VERSION" --code "$env:ANDROID_VERSION_CODE"
       - run: node scripts/build-native-assets.mjs
+      - name: Build no-update web assets
+        run: node scripts/build-native-assets.mjs --no-update --out=native/site-no-update
       - name: Install pinned desktop dependencies
         working-directory: native/desktop
         run: npm ci
@@ -100,6 +102,14 @@ jobs:
       - name: Verify installed app, in-place update and persistent local indexes
         shell: pwsh
         run: ./scripts/check-windows-upgrade.ps1
+      - name: Package and verify no-update Windows installer
+        working-directory: native/desktop
+        shell: pwsh
+        run: |
+          npm run pack:no-update:dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ../../scripts/check-windows-no-update.ps1
+          npm run pack:no-update
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: FGO-Bond-Windows-${{ needs.version.outputs.value }}
@@ -131,6 +141,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6.4.0
         with: {gradle-version: '8.11.1'}
       - run: node scripts/build-native-assets.mjs
+      - name: Build no-update web assets
+        run: node scripts/build-native-assets.mjs --no-update --out=native/site-no-update
       - name: Build a newer same-signature APK for upgrade validation
         working-directory: native/android
         run: |
@@ -140,6 +152,9 @@ jobs:
       - name: Build Android package
         working-directory: native/android
         run: gradle assembleRelease assembleDebug assembleDebugAndroidTest --no-daemon
+      - name: Build no-update Android package
+        working-directory: native/android
+        run: gradle assembleNoUpdate -PnoUpdate --no-daemon
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -167,6 +182,7 @@ jobs:
             exit 1
           fi
           bash scripts/sign-android-release.sh native/android/app/build/outputs/apk/release/app-release-unsigned.apk "release/FGO-Bond-Android-${RELEASE_VERSION}.apk"
+          bash scripts/sign-android-release.sh native/android/app/build/outputs/apk/noUpdate/app-noUpdate-unsigned.apk "release/FGO-Bond-Android-${RELEASE_VERSION}-no-update.apk"
           echo 'signed=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
         if: steps.sign.outputs.signed == 'true'
@@ -178,7 +194,9 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: FGO-Bond-Android-unsigned-${{ needs.version.outputs.value }}
-          path: native/android/app/build/outputs/apk/release/*unsigned.apk
+          path: |
+            native/android/app/build/outputs/apk/release/*unsigned.apk
+            native/android/app/build/outputs/apk/noUpdate/*unsigned.apk
           retention-days: 90
           overwrite: true
       - uses: actions/upload-artifact@v7.0.2
@@ -219,9 +237,13 @@ jobs:
           tag="native-v${RELEASE_VERSION}"
           exe="FGO-Bond-Windows-${RELEASE_VERSION}.exe"
           apk="FGO-Bond-Android-${RELEASE_VERSION}.apk"
+          exe_no="FGO-Bond-Windows-${RELEASE_VERSION}-no-update.exe"
+          apk_no="FGO-Bond-Android-${RELEASE_VERSION}-no-update.apk"
           test -s "release/$exe"
           test -s "release/$apk"
-          (cd release && sha256sum "$exe" "$apk" > SHA256SUMS.txt)
+          test -s "release/$exe_no"
+          test -s "release/$apk_no"
+          (cd release && sha256sum "$exe" "$apk" "$exe_no" "$apk_no" > SHA256SUMS.txt)
           node scripts/build-native-update.mjs
           python3 scripts/verify-native-release.py
           marker="<!-- native-release-run:${RELEASE_RUN_ID} -->"
@@ -236,10 +258,12 @@ jobs:
               exit 1
             fi
           fi
-          gh release upload "$tag" "release/$exe" "release/$apk" release/SHA256SUMS.txt release/native-update.json --clobber
+          gh release upload "$tag" "release/$exe" "release/$apk" "release/$exe_no" "release/$apk_no" release/SHA256SUMS.txt release/native-update.json --clobber
           gh release view "$tag" --json assets --jq '.assets[].name' > release/published-assets.txt
           grep -Fxq "$exe" release/published-assets.txt
           grep -Fxq "$apk" release/published-assets.txt
+          grep -Fxq "$exe_no" release/published-assets.txt
+          grep -Fxq "$apk_no" release/published-assets.txt
           grep -Fxq SHA256SUMS.txt release/published-assets.txt
           grep -Fxq native-update.json release/published-assets.txt
           if [[ "$(gh release view "$tag" --json isDraft --jq '.isDraft')" == true ]]; then
@@ -247,4 +271,4 @@ jobs:
           else
             gh release edit "$tag" --notes-file release/notes.md
           fi
-          echo "Published Windows EXE and signed Android APK: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published standard and no-update Windows EXE / signed Android APK: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
