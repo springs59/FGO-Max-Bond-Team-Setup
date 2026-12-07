@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
-def noUpdate = project.hasProperty('noUpdate')
-def siteAssets = noUpdate ? 'build/site-no-update-assets' : 'build/site-assets'
+def useNoUpdate = project.hasProperty('noUpdate')
+def siteAssets = useNoUpdate ? 'build/site-no-update-assets' : 'build/site-assets'
 android {
     namespace 'cc.fgobond.app'
     compileSdk 35
@@ -31,7 +31,7 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-tasks.register('copySite', Copy) { from(noUpdate ? '../../site-no-update' : '../../site'); into "${siteAssets}/site" }
+tasks.register('copySite', Copy) { from(useNoUpdate ? '../../site-no-update' : '../../site'); into "${siteAssets}/site" }
 preBuild.dependsOn copySite
 dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
