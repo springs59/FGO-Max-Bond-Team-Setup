@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "questBondSource": "mstQuestPhase.friendshipExp",
-  "dataVersion": "a1f6dd723c64bb4b81d36e76f2643377f708ba2da6bd06c50368aae8b965b4bb",
+  "dataVersion": "1acfae13e811ab256afe5c3f8f92f12e72b31ed7755e300f94899d8ea37c5a77",
   "sourceVersion": "atlas-cn",
-  "updatedAt": "2026-12-04T07:54:02.648Z",
+  "updatedAt": "2026-12-10T22:36:18.070Z",
   "region": "CN",
-  "baseDataVersion": "f6f0db5c71743ed98d70195fabb0939c3c51dda631c8753c3d12882a16532f37"
+  "baseDataVersion": "52175a684636d0080e3c79ae98935f2bf7cc88a47225c151c5474a645e0b3380"
 }
