@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-12-18T05:17:41.747Z",
-  "fetchedAt": "2026-12-18T05:17:41.747Z",
+  "checkedAt": "2026-12-18T12:41:18.639Z",
+  "fetchedAt": "2026-12-18T12:41:18.639Z",
   "dataUpdatedAt": "2026-12-17T22:02:09.314Z",
   "dataHash": "29b3d601d97230ce64b4aea228d46dba50a51cb9a314d11a65fdc6211a7bf2a1",
   "source": "https://api.atlasacademy.io",
   "region": "CN",
   "jpAvailable": true,
-  "precomputeCheckedAt": "2026-12-18T05:20:07.222Z",
+  "precomputeCheckedAt": "2026-12-18T12:43:32.788Z",
   "precomputeFingerprint": "a36d8e1ec52937dcff5a29df55ee0e006238f6ba719f7da97a396821c6d85316",
   "precomputedQueryCount": 150,
   "precomputedCompleteQueryCount": 150,
@@ -17,5 +17,5 @@
   "precomputedSkippedEventQueryCount": 0,
   "precomputedActivityQuestCount": 0,
   "precomputedActivityServantCount": 0,
-  "workflowRun": "50230993854"
+  "workflowRun": "50297150678"
 }
