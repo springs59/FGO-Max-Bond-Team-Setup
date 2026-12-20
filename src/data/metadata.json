@@ -1,15 +1,15 @@
 {
-  "lastUpdated": "2026-12-17T22:01:43.237Z",
+  "lastUpdated": "2026-12-20T12:09:36.060Z",
   "region": "CN",
   "jpServantCount": 477,
   "jpExtraServantCount": 29,
   "livingHuman": 29,
   "servantCount": 448,
-  "ceCount": 2546,
+  "ceCount": 2547,
   "ok": true,
   "errors": [],
   "schemaVersion": 1,
-  "dataVersion": "29b3d601d97230ce64b4aea228d46dba50a51cb9a314d11a65fdc6211a7bf2a1",
+  "dataVersion": "870f014ff864eb74fdcd9051ca9f2a9507b6e1dead2da2dd3b0203a3c7804eed",
   "sourceVersion": "atlas-cn",
-  "updatedAt": "2026-12-17T22:01:43.237Z"
+  "updatedAt": "2026-12-20T12:09:36.060Z"
 }

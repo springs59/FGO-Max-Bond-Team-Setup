@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "solverIndexVersion": 3,
   "sourceVersion": "atlas-cn",
-  "gameDataVersion": "52175a684636d0080e3c79ae98935f2bf7cc88a47225c151c5474a645e0b3380",
-  "generatedAt": "2026-12-10T22:36:47.270Z",
-  "checksum": "9ae9e07ae1784695f86aba049a1e8f193dd537701225dc68ac3595c440b8302b",
-  "buildDurationMs": 110,
+  "gameDataVersion": "2910e5ae05ecf3040f42600a1b8dbf8a6ea880905e9567d82e3895581b8a9a73",
+  "generatedAt": "2026-12-20T12:10:05.418Z",
+  "checksum": "bb0b231bede8502154662d654192b12af653d73bb69f630dea902f57d0bf8411",
+  "buildDurationMs": 150,
   "servantCount": 448,
   "ceCount": 56,
   "formCount": 2826,
@@ -14,7 +14,7 @@
     "servants": 448,
     "forms": 2826,
     "ces": 56,
-    "quests": 865,
+    "quests": 923,
     "bonusSelf": 0,
     "bonusParty": 0
   }
