@@ -5,14 +5,14 @@
     "schemaVersion": 1,
     "questBondSource": "mstQuestPhase.friendshipExp",
     "sourceVersion": "atlas-jp",
-    "dataVersion": "5e888423d2ea58a46b402eaa8297ab4aed226ec65d52fff347da320ce186969a",
-    "updatedAt": "2026-12-21T15:10:51.801Z",
-    "baseDataVersion": "64bd2c0ac610080eec4e367b1accfc182dccaf2feb821f9c277fc5eac28244c4"
+    "dataVersion": "9039710ca193b313f0381c6fb7e057a3d4a12d9cd5c18941ef0e5330ac92e145",
+    "updatedAt": "2026-12-22T13:57:32.421Z",
+    "baseDataVersion": "35e35ca24cc33944ca4f47c2b3d641709ae540194a0947c003af63636ad7f6cf"
   },
   "servantCount": 477,
   "ceCount": 2730,
-  "questCount": 4100,
-  "checkedAt": "2026-12-22T00:31:53.053Z",
+  "questCount": 4101,
+  "checkedAt": "2026-12-22T13:58:03.548Z",
   "refreshSucceeded": true,
   "cnUnavailableServantCount": 29,
   "cnUnavailableCeCount": 194
