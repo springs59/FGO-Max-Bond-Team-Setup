@@ -2478,9 +2478,11 @@ const dualSaber = svt({
   const displaySvt = { ...saber, forms: [
     { key: 'a1', name: '第1阶段', traitIds: [102] },
     { key: 'a2', name: '第2阶段', traitIds: [102] },
+    { key: 'a3', name: '第3阶段', traitIds: [102] },
   ] }
   const rec = { id: saber.id, bondLv: 5, bondCap: 10, limitCount: 4, imageLimitCount: 2, dispLimitCount: 1 }
-  assert.equal(accountDisplayForm(displaySvt, rec).key, 'a2')
+  assert.equal(accountDisplayForm(displaySvt, rec).key, 'a1')
+  assert.equal(accountDisplayForm(displaySvt, { ...rec, dispLimitCount: 0, maxAscension: 4 }).key, 'a3')
   const out = recommendTeam({
     base: 815,
     servants: [displaySvt],
@@ -2491,8 +2493,8 @@ const dualSaber = svt({
     spriteMode: 'bond_first',
   })
   assert.equal(out.ok, true)
-  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).svtArtKey, 'a2')
-  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).formLabel, '第2阶段')
+  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).svtArtKey, 'a1')
+  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).formLabel, '第1阶段')
 }
 
 console.log('recommend tests passed')

@@ -323,14 +323,19 @@ export function formUnlocked(form, rec, mode = 'free') {
   return true
 }
 
-// The account's currently selected card/sprite ascension is display-only.
-// `imageLimitCount` maps directly to Atlas form keys a0..aN (or costumeId for
-// 11+); fall back to the selected battle sprite when no image choice is saved.
-// Never let this preference change which form earns the best bond total.
+// The account's currently selected battle sprite is the form that actually
+// carries ascension trait/attribute/cost differences. `dispLimitCount` is the
+// battle-stage selector (1..3, 4→stage3, 11+ costumeId); when it is 0 the game
+// derives the stage from max ascension (0→1, 1–2→2, 3–4→3). imageLimitCount is
+// only a last-resort equivalent display preference (card art). Never let this
+// preference change which form earns the best bond total.
 export function accountDisplayForm(svt, rec) {
   if (!rec) return null
-  const image = Number(rec.imageLimitCount) || 0
-  const value = image || Number(rec.dispLimitCount) || 0
+  const disp = Number(rec.dispLimitCount) || 0
+  const asc = Number(rec.maxAscension) || 0
+  let value = disp || (asc <= 0 ? 1 : asc <= 2 ? 2 : 3)
+  if (disp === 0 && rec.maxAscension == null) value = Number(rec.imageLimitCount) || 0
+  if (value === 4) value = 3
   if (!value) return null
   const forms = servantBondForms(svt)
   return value > 10
