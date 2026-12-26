@@ -75,3 +75,7 @@ activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以
 同日第一次尝试该有理数上界（8 秒基准）后，已能找到的 best 从 80,123 回退到 76,536，说明当前写法不是正确的收紧上界（可能漏了 flat/teapot 或 `recipientUpper` 的某项常量），会漏掉 80,123 的候选；已立即撤回，未提交为代码改动。回归测试仍全过但这不足以证明该上界正确，下一步需对照该 fallback 逐座验证 `continuous` 与 `recipientUpper` 的数值后再合入。
 
 2026-12-26 逐座数值复核更正：上述 rational continuous 并没有漏项，确实是有效上界——fallback 队逐座 continuous 为 16959.8/15655.2/14350.6/11959.2/11959.2/9241.2，总和 **80,125.2**，取 floor 为 **80,125 ≥ 80,123**；与实际 80,123 的 2.2 差额正是逐座 floor 的余数（0.2/0.6/0.8/0.2/0.2/0.2）。之前“上界偏小/漏项”的判断撤回。该连续上界把 gap 从 627 缩小到 2，但仍不能直接剪掉这个 team；8 秒 best 回退的初步原因是连续值相同/tie 下选取的 loadout 可能不同（有待逐项确认），不是因为上界无效——所以本轮暂不合入。下一步需在 gap=2 时列举连续上界超过当前 best 的少量候选或实现 residue-aware 的精确上界。
+
+2026-12-26 完成 gap=2 收尾并重新合入：该 fallback 队的连续排序前 11 张礼装值之和为 80,125.2，**第 12 张（第一张未选）把连续上界降到 79,690.3**，最后一选 3044.1 与下一选 2609.2 严格分离。于是加入 **strict-cutoff alternative proof**：如果 `chosen` 最后一项严格大于第一项未选，那么任何其它礼装多重集的连续上界 ≤ `continuous - lastChosen + firstExcluded`；该值 floor 后 ≤ 当前 best 时，可以安全地证明 incumbent 对该队最优。fallback 队因此 `floor(79,690.3)=79,690 ≤ 80,123`，立即被剪掉。
+
+合入后 15 秒基准回到 fast-path 速度：`nodes=2,048`、`scorePruned=77,690`、best 80,123（约 3.4s）；60 秒 `nodes=8,448`、`scorePruned=348,118`，仍 `maximumProven=false`（说明后面还有其他未完成的队伍枚举，但 627 分 fallback 已解决）。相关 oracle / all-settled / multi-grand 测试通过。

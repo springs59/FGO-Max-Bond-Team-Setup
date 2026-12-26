@@ -169,26 +169,36 @@ export function* enumerateQuestPartyTeams(d,state){
      (!state.collectSettled||d.safeOrdinaryUpper!==true)&&
      !friend&&d.costLimit==null&&!hasDeferredPins&&fields.every(f=>!f.pin)&&
      types.every(c=>c.effect.ordinary)&&fixedEffects.every(e=>!e||e.ordinary)&&Number.isFinite(state.bestScore)){
-    const rateCoef=new Float64Array(picked.length)
-    let flatCoef=0,constant=0
+    const rateCoef=new Float64Array(picked.length),flatCoef=new Float64Array(picked.length)
+    let constant=0
     for(let at=0;at<picked.length;at++){
      const x=picked[at],r=x.r,i=pickedRows[at]
      const baseRate=knownRates[at]+fixedRates[i]+supportRates[i],baseFlat=knownFlat+fixedFlat+supportFlat
      const atZero=recipientUpper(r,x.p,baseRate,baseFlat,aura)
-     rateCoef[at]=recipientUpper(r,x.p,baseRate+1,baseFlat,aura)-atZero
-     if(at===0)flatCoef=recipientUpper(r,x.p,baseRate,baseFlat+1,aura)-atZero
-     constant+=atZero
+     // scoreUpperValue contains floor(k*second/1000); a +1-rate finite
+     // difference is a rounded staircase slope and overestimates after
+     // multiplication. A +1000 step cancels the denominator exactly and
+     // yields k*tmul, so work in the exact rational continuous form and
+     // floor the summed upper afterwards.
+     const step=recipientUpper(r,x.p,baseRate+1000,baseFlat,aura)-atZero
+     const flatStep=recipientUpper(r,x.p,baseRate,baseFlat+1,aura)-atZero
+     rateCoef[at]=step/1000
+     flatCoef[at]=flatStep
+     const second=1000+baseRate+(r.upperSelf??r.self??0)+aura-(r.ownAura||0)
+     constant+=step*second/1000+baseFlat*flatStep
     }
     const ranked=[]
     for(const c of types){
      if(!c.left||!usefulTypes.has(c))continue
-     let value=flatCoef*c.effect.flat
-     for(let at=0;at<picked.length;at++)value+=rateCoef[at]*c.effect.rates[pickedRows[at]]
+     let value=0
+     for(let at=0;at<picked.length;at++)value+=rateCoef[at]*c.effect.rates[pickedRows[at]]+flatCoef[at]*c.effect.flat
      if(value>0)for(let copy=0;copy<c.left;copy++)ranked.push({c,value})
     }
     ranked.sort((a,b)=>b.value-a.value)
-    const chosen=ranked.slice(0,remainingNonBond[0])
-    const maximum=chosen.reduce((n,x)=>n+x.value,constant)
+    const slotCount=remainingNonBond[0]
+    const chosen=ranked.slice(0,slotCount)
+    const continuous=chosen.reduce((n,x)=>n+x.value,constant)
+    const maximum=Math.floor(continuous+1e-6)
     if(maximum<=state.bestScore){stats.scorePruned++;return}
     const originals=fields.map(f=>{const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';return [s[f.field],s[mlb]]})
     let at=0,cost=picked.reduce((n,x)=>n+x.r.cost,0)
@@ -207,6 +217,15 @@ export function* enumerateQuestPartyTeams(d,state){
     for(let k=0;k<chosen.length;k++){const c=chosen[k].c;knownFlat-=c.effect.flat;for(let at2=0;at2<picked.length;at2++)knownRates[at2]-=c.effect.rates[pickedRows[at2]]}
     for(let k=0;k<fields.length;k++){const f=fields[k],s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';s[f.field]=originals[k][0];s[mlb]=originals[k][1]}
     if(state.bestScore>=maximum)return
+    // If the chosen multiset is strictly ahead of the next item at the slot
+    // cutoff, every other multiset's continuous upper is at most continuous -
+    // lastChosen + firstExcluded. A floor below the incumbent proves the
+    // incumbent beats every alternative loadout for this team.
+    const next=ranked[slotCount]
+    if(chosen.length&&next&&next.value<chosen[chosen.length-1].value-1e-9){
+     const alternativeMaximum=Math.floor(continuous-chosen[chosen.length-1].value+next.value+1e-6)
+     if(state.bestScore>=alternativeMaximum)return
+    }
    }
    function* equipment(j,cost){
     if(state.guidanceOnly&&(++guidedNodes>128||guidedTeams>=8))return
