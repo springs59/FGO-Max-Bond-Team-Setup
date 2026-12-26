@@ -51,6 +51,8 @@ node scripts/benchmark-quest-party-special-rules.mjs off 15000 4000806 null fals
 
 AI 打开后节点吞吐更高，但 15 秒内没有超过 off 找到的最高分，当前分数更低；没有观察到“更快找到更强 incumbent / 更快完成证明”的收益。因此本轮没有升级 AI 引导策略。后续只有在该域上能稳定复现（多 seed、交替顺序、相同预算）收益时才值得改模型或数据。
 
+2026-12-26 加入永久 Buff 修复后，做过 3 轮交替顺序、每轮 8 秒的复测（`off`/`on` 各 3 次）：两边每次都到达当前 best **80,123**，`maximumProven` 均为 false；off 的节点数为 473,344 / 496,128 / 471,040，on 为 587,776 / 620,800 / 616,448，on 都用了更多节点且未更快给出证明。仍无证据支持升级 AI 引导。
+
 ## 仍未解决（下一步）
 
 activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以及额外的被动上界；`proveScoreTeamsCeFirst` 目前对 `partyConstraints` 直接回退到 `quest-party-enumerator`。顶部礼装探针已经把固定队伍礼装子问题基本变成 O(T log T)，但还要扫描大量队伍；300 秒扫过约 129 万次队伍/冠位组合仍没有完成证明。下一步是队伍级上界或对队伍枚举做 DP/并行化；collecting 阶段的全量 tie 收集也仍需处理。任何新的快速路径都必须保留 `scoreUpper` 的严格上界性质，并保留 collecting 阶段的全部同分（含全部礼装）枚举。
