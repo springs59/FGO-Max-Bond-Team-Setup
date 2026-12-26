@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { buildJpSnapshot } from './snapshot-jp-data.mjs'
 import { validateRegionalSnapshot } from '../src/regional-data.js'
+import { discoverNiceQuestTypes, specialWarIds } from './quest-type-discovery.mjs'
 
 const servants = Array.from({ length: 401 }, (_, i) => ({
   id: i + 1, collectionNo: i + 1, name: 'JP ' + i, type: 'normal', className: 'saber',
@@ -62,4 +63,7 @@ assert.equal(second.version.updatedAt, first.version.updatedAt)
 assert.ok(!calls.some(c => c === '/raw/JP/quest/1/1'), 'verified JP ordinary bonds may be reused')
 assert.ok(calls.includes('/raw/JP/quest/4/1'), 'event bonds must refresh')
 await assert.rejects(buildJpSnapshot({ pull: async path => path === '/export/JP/nice_equip.json' ? [] : pull(path), enrichFormPassives }), /JP export missing/)
+const fallbackTypes = await discoverNiceQuestTypes(async () => { throw Error('offline') })
+for (const type of ['main', 'free', 'friendship', 'warBoard', 'heroballad', 'autoExecute']) assert.ok(fallbackTypes.includes(type), 'built-in type fallback: ' + type)
+assert.deepEqual(specialWarIds([{ id: 1, eventId: 5 }, { id: 2, flags: ['isEvent'] }, { id: 3, flags: ['mainScenario'] }, { id: 4 }, { id: 1001, flags: [] }]), [4, 1001])
 console.log('JP snapshot: independent sources, forms, CEs, events, raw bond including zero scenes, cache and fail-closed refresh passed')
