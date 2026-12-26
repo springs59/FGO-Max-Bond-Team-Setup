@@ -2,6 +2,11 @@
 // Every predicate is also evaluated on the final physical party.
 const six=[1,2,3,4,5,6]
 const rec=row=>row.restriction||row
+// Only types with a verified runtime interpretation belong here. Atlas also
+// declares rarity, totalCost, lv, alloutBattleUniqueSvt, dataLostBattleUniqueSvt,
+// fixedMyGrandSvt, myGrandSvtPositionMain and myGrandSvtOrSupportGrandSvt; they
+// stay unsupported (see docs/quest-rule-discovery.md). Never list a type until
+// the compiler can reject every illegal party, not merely describe the rule.
 export const QUEST_RESTRICTION_TYPES=Object.freeze(['mySvtNum','svtNum','individuality','supportOnly','fixedSupportPosition','fixedMySvtIndividualitySingle','fixedMySvtIndividualityPositionMain','mySvtOrSupport','uniqueIndividuality','uniqueSvtOnly','mySvtOrNpc','fixedCostume','activeGrandBoard','fixedSvtIndividualityPositionMain','myGrandSvt'])
 export const traitMatches=(row,values)=>values.some(v=>Number(v)===Number(row.svtId??row.svt?.id??row.id)||(row.traitIds||row.form?.traitIds||[]).includes(Number(v)))
 export function needsExtendedPartyRules(quest={}){

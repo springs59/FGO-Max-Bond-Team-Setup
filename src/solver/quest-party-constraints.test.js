@@ -188,4 +188,27 @@ for(const sameClass of [false,true]){
  assert.equal(questPartyRules({restrictions:[r('uniqueSvtOnly',[])]}).supported,true)
  cases++
 }
+// Atlas NiceRestrictionType still declares these eight values. They stay
+// fail-closed: 13/17 need cross-battle history or DATA LOST account state, 24
+// needs a support-Grand capability the anonymous friend row cannot represent,
+// and 2/3/4/22/23 have no verified runtime semantics or live definition.
+// None may quietly compile into a relaxed party constraint.
+for(const restriction of [
+ r('rarity',[3],'below'),
+ r('totalCost',[16],'below'),
+ r('lv',[60],'below'),
+ r('alloutBattleUniqueSvt',[80363,1],'none'),
+ r('dataLostBattleUniqueSvt',[1],'none'),
+ r('fixedMyGrandSvt',[100],'equal'),
+ r('myGrandSvtPositionMain',[1],'equal'),
+ r('myGrandSvtOrSupportGrandSvt',[0],'equal',[2]),
+]){
+ const parsed=questPartyRules({restrictions:[restriction]})
+ assert.equal(parsed.supported,false,restriction.type+' must stay fail-closed')
+ assert.ok(parsed.unsupported.length>0,restriction.type+' needs an explicit reason')
+ const q=createScoreTeamSearch({...base,quest:{noSupport:true,restrictions:[restriction]}})
+ assert.equal(q.ok,false,restriction.type+' must not start a search')
+ assert.match(q.error,/尚未支持/)
+ cases++
+}
 console.log(JSON.stringify({passed:true,cases,physicalTeams:teams,registeredRuleTypes:QUEST_RESTRICTION_TYPES.length}))

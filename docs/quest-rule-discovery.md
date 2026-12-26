@@ -33,7 +33,8 @@ Atlas OpenAPI `NiceRestrictionType` 还声明了 8 个当前快照未遇到、�
 
 - 冠位从者可带 **3 张礼装**：普通礼装 + 该从者的羁绊礼装（占位可选）+ 报酬提升礼装；后两张 **COST = 0**。
 - 当前求解器已有：`g` 冠位位会新增 free `reward` 与可选 `bond` 字段；`fields` 的两次 free 槽共享自有库存/满破状态；报酬位不计普通 COST。`quest-party-enumerator.js` 对多冠位可选座位做子集枚举，不把“6 冠位”当“必须 6 冠位”。
-- 现有 `trimScoreEquipment` 已把普通礼装池限定为“当前关卡有效且有正面羁绊效果”的礼装，因此本域 60 张 `ownCes` 全部是羁绊收益项，作为报酬提升礼装候选符合已公开规则。后续如果新增“非羁绊收益但可装备于报酬位”的礼装，需要按 CE 的 reward-up 标记另行并集，不能只依赖 `ownCes` 的羁绊筛选。
+- 官方「報酬アップ礼装」的合法集**不是**“有羁绊收益的礼装”集：公告（<https://news.fate-go.jp/2025/grand_graph_system/>）按 FP / 御主经验 / 魔术礼装经验 / 绊 / QP / 掉落 / 无效果 等筛选类别认定，并要求确有报酬提升效果；最大解放时追加非报酬效果的礼装被排除（QP 礼装、无 bond gain 的报酬礼装也存在）。Atlas `NiceEquip` 没有 reward-up flag：`flag`/`flags` 是获取来源，`growthCurve` 等是成长表；资格只能从完整 `skills[].functions`（`funcType`、`svals`、`condLimitCount`）判断，而精简快照只保留了 `servantFriendshipUp` 函数。
+- 本域（JP 4000806）已用原始 JP `nice_equip` 核对：`trimScoreEquipment` 的 60 张 `ownCes` 在所有解放阶段（`condLimitCount` 0/4）都只含报酬类函数，全部合格；其余报酬提升礼装若没有 bond gain，贡献为 0，而报酬位可留空，所以现有 bond gain 池足以给出本域最高羁绊分。故未新增 `rewardEligible` 数据字段或求解器分支；回归测试固定这 60 个 CE，池子变化时需重跑审计。详见 [grand-reward-ce-eligibility.md](grand-reward-ce-eligibility.md)。
 - 冠位礼装的普通/奖励/羁绊三种槽位不能随意互换；当前实现把 `bond` 位视为可留空（羁绊礼装不带羁绊收益时不使用），只在显式 pin 时选择。
 
 ## 15 / 16 绊规则（所有从者通用，不是玛修专属）
@@ -59,3 +60,17 @@ Atlas OpenAPI `NiceRestrictionType` 还声明了 8 个当前快照未遇到、�
 - 玛修「星見の旅路」在数据中有 4 条相同 `name/target/rate` 的记录（分别对应不同剧情解放节点），实际是同一个 **全队 +20%** 被动而不是 4 个叠加到 +80%。`getEffectiveBondBonus` 现在对 `eventId=0` 的同名同类被动去重后只计一次；`applySupportSvt=0` 继续禁止助战玛修生效。
 - 已用 JP `4000806` 验证：修复后 `getEffectiveBondBonus(800100)` 得到 `party=0.2`，`sources` 只有一条「星見の旅路」；此前为 `0`。基准搜索的最佳分也从 76,536 提升到 **80,123**（15 秒，仍未取得最高分证明）。
 - 回归：`src/bond/bonus.test.js` 固定事件被动、过期窗口、`eventId=0` 生效与重复记录去重；`recommend.test.js` / `bond-oracle.test.js` / `event-solver.test.js` 通过。
+
+## 仍未支持的 8 个 NiceRestrictionType（2026-12-27 复核）
+
+本轮只补证据与 fail-closed 回归，不新增规则支持。依据 Chaldea `master`（2026-12-25，commit 583f1a3）的 `lib/app/modules/quest/breakdown/restriction.dart`，以及 Atlas 实际 master 表（`/repo/{REGION}/master/mstRestriction.json`，JP 941、CN 822、KR 731、NA 689、TW 747 行）：
+
+- 数值型 `rarity` / `totalCost` / `lv`：Chaldea 只把它们显示为“稀有度 / COST / 等级 + `rangeType` 比较”；它的编队求解器明确不执行其他 restriction 类型（`solver/design.md`），这里没有可执行的语义可对照。五个区服的 master 都没有 type 2/3/4 的任一定义，本地 CN/JP 阶段快照也仍为 0 条，无法核验比较的是单体还是全队、是否含礼装/助战。保留 unsupported，不靠枚举名或显示标签实现。
+- `alloutBattleUniqueSvt`：Chaldea 语义为“在活动 `[event]` 的第 `N` 组内，每名从者只能出击一次”。JP/CN 定义 `94067600`/`94067601`：`targetVals=[80363,1]` / `[80363,2]`，链接到 `94067660–94067673`，游戏提示“出撃済みサーヴァント不可 / 不可选择已出击从者”。这是跨战斗、跨编队的已出击历史，不是单个 party 能判定的约束，保留 unsupported。
+- `dataLostBattleUniqueSvt`：Chaldea 语义为“DATA LOST 的从者不可编入”；JP/CN 定义 `3001198`（`targetVals=[1]`，`rangeType=none`，链接 129 个 ORT 关卡）。DATA LOST 是战斗进程中账号/从者的动态状态，本地账号和 party 元数据都没有该字段；Chaldea 的 faker 遇到它也直接抛出 `DATA LOST battle not supported`。保留 unsupported。
+- `myGrandSvtOrSupportGrandSvt`：语义比前面清楚——Chaldea 把 `targetVals2` 的单个值当“必须编入 N 骑自有或支援冠位从者”，`targetVals` 为特性过滤（`[0]` 表示不按特性过滤）。JP/CN 定义 `94151202`：`rangeType=equal`、`targetVals=[0]`、`targetVals2=[2]`、名称“必须编入2骑冠位从者”；只被 `94151210/1` 引用，与 `myGrandSvt [104]`、`svtNum [2]` 同用，dialog 还要求把冠位从者放在首发。但当前 domain 的助战是匿名行（`svtId=0`、无特性、无 grand 标记），无法判断好友助战是否为冠位，该关卡还依赖尚未入库的 `extraDetail.isUseGrandBoard`。只按自有冠位计数会把合法的助战冠位队伍剪掉，因此保持 unsupported，等助战冠位能力进入 domain 再实现。
+- `fixedMyGrandSvt` / `myGrandSvtPositionMain`：Chaldea 两个 case 仍标 TODO/未解析（只打印原始 type）；五个区服的 master 都没有定义。保持 unsupported。
+
+本轮改动仅为回归：`src/solver/quest-party-constraints.test.js` 新增 8 组 fail-closed 断言（`questPartyRules(...).supported === false` 且 `createScoreTeamSearch` 不启动），并在 `QUEST_RESTRICTION_TYPES` 上方注明未列入的值继续 unsupported。`QUEST_RESTRICTION_TYPES` 仍为 15 个已核验类型，没有新增支持。
+
+参考：<https://github.com/chaldea-center/chaldea/blob/master/lib/app/modules/quest/breakdown/restriction.dart>、<https://api.atlasacademy.io/repo/JP/master/mstRestriction.json>、<https://api.atlasacademy.io/nice/CN/quest/94151210/1>、<https://api.atlasacademy.io/nice/JP/quest/3001407/1>、<https://api.atlasacademy.io/nice/JP/quest/94067660/1>。
