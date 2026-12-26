@@ -50,3 +50,10 @@ Atlas OpenAPI `NiceRestrictionType` 还声明了 8 个当前快照未遇到、�
 - 本域 (JP 4000806) free 模式没有账号记录，`maxed` 为 false，所有形态都可作为正常羁绊获取候选；Grand 候选不因是玛修而特殊剔除。若做账号模式，应走 `account.js` 的 cost/bondCap/bond15 处理。
 
 上述结论记录到算法基准文档，后续继续优化先保这些规则语义不被快速路径破坏。
+
+## 有效期内永久 Buff 的自动识别（2026-12-26 修复）
+
+- `extraPassiveApplies` 以前要求 `rec.eventId === quest.eventId`，导致 `eventId=0` 的永久/剧情被动永远不生效。现在：仍然只接受自身 `startedAt ≤ now ≤ endedAt` 的记录；`eventId=0` 视为不限活动，`eventId>0` 仍要求匹配关卡活动。
+- 玛修「星見の旅路」在数据中有 4 条相同 `name/target/rate` 的记录（分别对应不同剧情解放节点），实际是同一个 **全队 +20%** 被动而不是 4 个叠加到 +80%。`getEffectiveBondBonus` 现在对 `eventId=0` 的同名同类被动去重后只计一次；`applySupportSvt=0` 继续禁止助战玛修生效。
+- 已用 JP `4000806` 验证：修复后 `getEffectiveBondBonus(800100)` 得到 `party=0.2`，`sources` 只有一条「星見の旅路」；此前为 `0`。基准搜索的最佳分也从 76,536 提升到 **80,123**（15 秒，仍未取得最高分证明）。
+- 回归：`src/bond/bonus.test.js` 固定事件被动、过期窗口、`eventId=0` 生效与重复记录去重；`recommend.test.js` / `bond-oracle.test.js` / `event-solver.test.js` 通过。

@@ -102,7 +102,11 @@ export function extraPassiveApplies(rec, quest, now) {
   if (rec.skillId === DREAMFIRE_SKILL_ID || isCeSkillId(rec.skillId)) return false
   if (!isWindowOpen(rec.startedAt, rec.endedAt, now)) return false
   const eventId = Number(rec.eventId) || 0
-  if (!eventId) return false
+  // A zero eventId is a permanent/story-scoped passive (for example Mash's
+  // 星見の旅路 20% party bond bonus). Its validity comes from its own time
+  // window; condQuestId is an unlock prerequisite, not a quest filter.
+  // Event-tagged passives still only apply inside their own quest event.
+  if (!eventId) return true
   const questEventId = Number(quest && (quest.eventId || quest.event_id)) || 0
   // condQuestId/Phase is a story unlock prerequisite, not a quest filter.
   return questEventId === eventId

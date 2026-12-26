@@ -63,6 +63,7 @@ export function getEffectiveBondBonus({
   let party = 0
   let partyApplySupport = 1
   let questCampaign = 0
+  const permanentPassives = new Set()
 
   for (const rec of passives) {
     if (Number(rec.servantId) !== sid) continue
@@ -70,6 +71,14 @@ export function getEffectiveBondBonus({
     if (!extraPassiveApplies(rec, quest, ts)) continue
     const rate = Number(rec.rate) || 0
     if (!rate) continue
+    if (!Number(rec.eventId)) {
+      // Story passives appear once per unlocking milestone (Mash's 星見の旅路
+      // is listed four times with the same 20% party effect). They are one
+      // passive, not four stacking buffs. Deduplicate by the passive identity.
+      const key = `${rec.name || ''}|${rec.target || 'self'}`
+      if (permanentPassives.has(key)) continue
+      permanentPassives.add(key)
+    }
     const target = rec.target === 'ptFull' ? 'ptFull' : 'self'
     sources.push({
       type: 'extraPassive',
