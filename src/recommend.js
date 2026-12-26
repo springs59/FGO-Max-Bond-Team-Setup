@@ -323,6 +323,21 @@ export function formUnlocked(form, rec, mode = 'free') {
   return true
 }
 
+// The account's currently selected card/sprite ascension is display-only.
+// `imageLimitCount` maps directly to Atlas form keys a0..aN (or costumeId for
+// 11+); fall back to the selected battle sprite when no image choice is saved.
+// Never let this preference change which form earns the best bond total.
+export function accountDisplayForm(svt, rec) {
+  if (!rec) return null
+  const image = Number(rec.imageLimitCount) || 0
+  const value = image || Number(rec.dispLimitCount) || 0
+  if (!value) return null
+  const forms = servantBondForms(svt)
+  return value > 10
+    ? forms.find((form) => Number(form.costumeId) === value) || null
+    : forms.find((form) => form.key === `a${value}`) || null
+}
+
 function traitsOf(item) {
   if (!item) return []
   if (Array.isArray(item.traitIds)) return item.traitIds
@@ -386,7 +401,12 @@ function expandFormRows(svts, filter, spriteMode = 'bond_first', account = null,
       continue
     }
     const seen = new Set()
-    for (const form of servantBondForms(svt)) {
+    const preferred = mode === 'account' ? accountDisplayForm(svt, rec) : null
+    const allForms = servantBondForms(svt)
+    const orderedForms = preferred
+      ? [preferred, ...allForms.filter((form) => form.key !== preferred.key)]
+      : allForms
+    for (const form of orderedForms) {
       if (!preserveForms && svt.solverFactorForms && !svt.solverFactorForms.includes(form.key)) continue
       if (!formUnlocked(form, rec, mode)) continue
       if (!matchRosterForm(svt, form, filter)) continue
@@ -428,10 +448,14 @@ function formForAnchor(svt, ce, filter, spriteMode = 'bond_first', rec = null, m
   const usable = forms.filter((form) => matchRosterForm(svt, form, filter))
   if (!usable.length) return { key: 'default', name: '默认灵基', traitIds: svt.traitIds || [] }
   if (spriteMode === 'strict_order') return pickSpriteForm(usable, 'strict_order')
-  if (!ce) return pickSpriteForm(usable, 'bond_first')
-  let best = usable[0]
+  const preferred = mode === 'account' ? accountDisplayForm(svt, rec) : null
+  const ordered = preferred && usable.some((form) => form.key === preferred.key)
+    ? [preferred, ...usable.filter((form) => form.key !== preferred.key)]
+    : usable
+  if (!ce) return pickSpriteForm(ordered, 'bond_first')
+  let best = ordered[0]
   let bestScore = formScore(best, [ce])
-  for (const form of usable.slice(1)) {
+  for (const form of ordered.slice(1)) {
     const score = formScore(form, [ce])
     if (score.rate > bestScore.rate || (score.rate === bestScore.rate && score.hits > bestScore.hits)) {
       best = form
@@ -1300,6 +1324,7 @@ export function servantBondForms(svt) {
       rarity: form.rarity != null ? form.rarity : svt.rarity,
       cost: form.cost != null ? form.cost : svtCostOf(svt),
       attribute: form.attribute || svt.attribute,
+      costumeId: form.costumeId,
     })
   }
   for (const item of [
@@ -3653,4 +3678,3 @@ export function createScoreTeamSearch(opts={}) {
         allScoreTeamsComplete:state.complete,maximumProven:state.maximumProven,primaryScore:state.bestScore}}
     }}
 }
-

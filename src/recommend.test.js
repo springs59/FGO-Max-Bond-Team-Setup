@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { bestBondForm, betterTarget, ceCostOf, comparePlans, filterRecommendBySupportCe, formUnlocked, frontLayouts, mixUpperBound, pickCostPlan, pickSpriteForm, recommendTeam, sanitizeGrandPosition, sanitizeSlotPins, servantBondForms, svtCostOf } from './recommend.js'
+import { accountDisplayForm, bestBondForm, betterTarget, ceCostOf, comparePlans, filterRecommendBySupportCe, formUnlocked, frontLayouts, mixUpperBound, pickCostPlan, pickSpriteForm, recommendTeam, sanitizeGrandPosition, sanitizeSlotPins, servantBondForms, svtCostOf } from './recommend.js'
 import { emptyRosterFilter, toggleFilterValue } from './filter.js'
 import { validateSnapshot } from './game-data.js'
 
@@ -2472,6 +2472,27 @@ const dualSaber = svt({
   assert.ok(grand.ceId)
   assert.ok(grand.ceRewardId)
   assert.notEqual(grand.ceId, grand.ceRewardId)
+}
+
+{
+  const displaySvt = { ...saber, forms: [
+    { key: 'a1', name: '第1阶段', traitIds: [102] },
+    { key: 'a2', name: '第2阶段', traitIds: [102] },
+  ] }
+  const rec = { id: saber.id, bondLv: 5, bondCap: 10, limitCount: 4, imageLimitCount: 2, dispLimitCount: 1 }
+  assert.equal(accountDisplayForm(displaySvt, rec).key, 'a2')
+  const out = recommendTeam({
+    base: 815,
+    servants: [displaySvt],
+    ces: [],
+    account: { servants: [rec], ces: [] },
+    mode: 'account',
+    allowSupport: false,
+    spriteMode: 'bond_first',
+  })
+  assert.equal(out.ok, true)
+  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).svtArtKey, 'a2')
+  assert.equal(out.slots.find((slot) => slot.svtId === saber.id).formLabel, '第2阶段')
 }
 
 console.log('recommend tests passed')

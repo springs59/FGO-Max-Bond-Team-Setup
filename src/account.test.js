@@ -615,4 +615,14 @@ const fateJson = {
   assert.equal(out.region, 'JP')
 }
 
+{
+  const out = parseAccount({ cache: { replaced: { userSvt: [
+    { svtId: 100100, limitCount: 4, lv: 90, imageLimitCount: 4, dispLimitCount: 2 },
+  ] } } })
+  assert.equal(out.ok, true)
+  const rec = out.servants.find((item) => item.id === 100100)
+  assert.equal(rec.imageLimitCount, 4)
+  assert.equal(rec.dispLimitCount, 2)
+}
+
 console.log('account tests passed')

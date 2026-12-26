@@ -194,6 +194,8 @@ function upsertServant(map, id, rec) {
     if (cap != null) prev.bondCap = prev.bondCap == null ? cap : Math.max(prev.bondCap, cap)
     if (isGrandFlag(rec)) prev.isGrand = true
     if (rec.grandGraphId != null && rec.grandGraphId !== '') prev.grandGraphId = num(rec.grandGraphId)
+    if (rec.imageLimitCount != null && rec.imageLimitCount !== '') prev.imageLimitCount = num(rec.imageLimitCount)
+    if (rec.dispLimitCount != null && rec.dispLimitCount !== '') prev.dispLimitCount = num(rec.dispLimitCount)
   }
   if (rec && typeof rec === 'object') {
     const asc = maxAscensionOf(rec)
