@@ -16,8 +16,11 @@ node scripts/benchmark-quest-party-special-rules.mjs off 15000 4000806 null fals
 | 一轮微优化后 15s | 2,022,656 | 28 | 73,058 | 否 |
 | 加入奖励位规范序后 15s | 1,325,056 | 28 | 73,058 | 否 |
 | 加入奖励位规范序后 300s | 29,599,232 | 26 | 73,058 | 否 |
+| 顶部礼装线性最优探针 15s（`retain=false`） | 2,304 | 27 | **76,536** | 否 |
+| 顶部礼装线性最优探针 300s（`retain=false`） | 34,665 | 26 | **76,536** | 否 |
+| 顶部礼装线性最优探针 15s（`retainAllSettled=true`） | 2,048 | 27 | **76,536** | 否 |
 
-首轮可行最高分约 159ms 出现（35,877），约 0.9–1.1s 达到 73,058；之后超过 5 分钟仍未证明最高分。`scorePruned` 约 2,670 万，`evaluated` 仅 26，说明时间和节点主要耗在少量配队的礼装分支枚举上，而不是大量完整配队的结算。
+探针引入前：首轮可行最高分约 159ms 出现（35,877），约 0.9–1.1s 达到 73,058；之后超过 5 分钟仍未证明最高分。`scorePruned` 约 2,670 万，`evaluated` 仅 26，说明时间和节点主要耗在少量配队的礼装分支枚举上，而不是大量完整配队的结算。探针引入后，约 1.4–1.6s 找到 **76,536**（此前 5 分钟搜索都没有到达这一 incumbent），说明旧搜索连最高分候选都没找到；但 300 秒仍没有产生 `maximumProven` 证书。
 
 ## 已实施的等价加速
 
@@ -28,6 +31,16 @@ node scripts/benchmark-quest-party-special-rules.mjs off 15000 4000806 null fals
 - 在 `proofSymmetry` 成立时（所有礼装效果都是双方全体、无穿戴者差异的 ordinary 效果），对奖励位的未锁定礼装也按类型序号规范排列；普通礼装位原本已有该对称剪枝，奖励位没有。300s 仍不能证明，但该剪枝保持原语义：只减少顺序不同而总分相同的重复分支。
 
 `score-team-enumerator.js` 中的普通规则装备上界也换用了新的 rate/flat 快速函数。相关枚举、multi-grand、grand bounds 测试全部通过。
+
+## 顶部礼装线性最优探针（本轮算法突破）
+
+对满足以下条件的队伍：`upperEnabled && state.useBounds!==false && state.phase==='optimizing'`、无 friend/external、无 COST 上限、无礼装 pin、所有可用礼装都是 ordinary（双方全体效果，无穿戴者差异），固定队伍的 `recipientUpper` 是累计 rate / flat 的**线性函数**。于是该队伍的礼装最优解可以直接按每份礼装的边际收益排序，取前 `普通礼装位数 + 冠位奖励位数` 份，O(60 log 60) 得出。
+
+实现：`emitEquipment` 先计算每份礼装的边际价值，选出 top 份并装配，作为合法的 `team` witness yield 出去；调用方用真实精确结算得到 `state.bestScore` 后，若已达到这个线性上界就对该队伍直接 `return`，完全跳过原递归枚举。若上界本身已经 ≤ 当前最高分，直接剪枝。为避免破坏“保留所有 settled 候选”的语义，代码只在 `!state.collectSettled || d.safeOrdinaryUpper!==true` 时启用；当前 activeGrandBoard 域 `safeOrdinaryUpper=false`，因此 UI 的 `retainAllSettled=true` 也会吃到加速（上表最后一行）。
+
+这个 fast path 只处理 optimizing proof；collecting 阶段仍会走原枚举，所以全部同分礼装/队伍仍由 collecting 阶段完整补全。随机 oracle 测试（含 `score-team-all-settled`）仍全部通过。
+
+另尝试过“optimizing 只枚举最大冠位子集”的 dominance 剪枝：实测 15 秒内节点从约 2,300 涨到约 58,000，既没有更快找到 incumbent 也没有证明，因此撤回，未保留在代码中。
 
 ## AI 引导测试（同一 15s 窗口，改动前基准）
 
@@ -40,4 +53,4 @@ AI 打开后节点吞吐更高，但 15 秒内没有超过 off 找到的最高�
 
 ## 仍未解决（下一步）
 
-activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以及额外的被动上界；`proveScoreTeamsCeFirst` 目前对 `partyConstraints` 直接回退到 `quest-party-enumerator`。以上微优化只提高了同域内的节点处理速度，完整最高分证明仍未收敛。下一步应针对固定队伍/冠位组合的礼装子问题做精确 DP 或按上界降序的惰性 k-best，而不是继续在递归枚举里逐分支尝试。任何新的快速路径都必须保留 `scoreUpper` 的严格上界性质，并保留 collecting 阶段的全部同分（含全部礼装）枚举。
+activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以及额外的被动上界；`proveScoreTeamsCeFirst` 目前对 `partyConstraints` 直接回退到 `quest-party-enumerator`。顶部礼装探针已经把固定队伍礼装子问题基本变成 O(T log T)，但还要扫描大量队伍；300 秒扫过约 129 万次队伍/冠位组合仍没有完成证明。下一步是队伍级上界或对队伍枚举做 DP/并行化；collecting 阶段的全量 tie 收集也仍需处理。任何新的快速路径都必须保留 `scoreUpper` 的严格上界性质，并保留 collecting 阶段的全部同分（含全部礼装）枚举。

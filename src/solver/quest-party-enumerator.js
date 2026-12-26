@@ -39,7 +39,7 @@ export function* enumerateQuestPartyTeams(d,state){
  const supportPool=upperEnabled&&state.phase==='optimizing'?optimizationSupportChoices(d.supportCes,effects,
   [d.lockSupportCeId,...d.supportPins.flatMap(p=>[p.ceId,p.ceRewardId])]):d.supportCes
  for(const external of d.externalLayoutFactory()){
-  const friend=external.find(s=>s.friend),positions=[1,2,3,4,5,6].filter(p=>!external.some(s=>s.position===p))
+ const friend=external.find(s=>s.friend),positions=[1,2,3,4,5,6].filter(p=>!external.some(s=>s.position===p))
   const min=Math.max(rules.ownMin,rules.totalMin-external.length,normalCount,required.size),max=Math.min(rules.ownMax,rules.totalMax-external.length,positions.length)
   if(min>max){reject();continue}
   const slots=Array.from({length:6},(_,i)=>blank(i+1)),picked=[],used=new Set()
@@ -158,6 +158,56 @@ export function* enumerateQuestPartyTeams(d,state){
    const pickedRows=picked.map(x=>rowIndex.get(x.r))
    const usefulTypes=new Set()
    for(const c of types)if(usefulScoreEquipment(c.effect,picked,d.base,row=>rowIndex.get(row.r)))usefulTypes.add(c)
+   // Fast objective-only path for the common all-ordinary, no-cost, no-pin
+   // special-rules domain. With no COST limit the ordinary equipment score is
+   // a linear function of the summed CE effect vector, so the best loadout is
+   // simply the top (normal+reward) copies by that vector's marginal value.
+   // We yield that witness first; if its exact score reaches the linear
+   // maximum, the recursive equipment search for this team is already proven
+   // optimal. This is valid only in the optimizing phase with no tie archive.
+   if(upperEnabled&&state.useBounds!==false&&state.phase==='optimizing'&&!state.guidanceOnly&&!state.checkpointOnly&&
+     (!state.collectSettled||d.safeOrdinaryUpper!==true)&&
+     !friend&&d.costLimit==null&&!hasDeferredPins&&fields.every(f=>!f.pin)&&
+     types.every(c=>c.effect.ordinary)&&fixedEffects.every(e=>!e||e.ordinary)&&Number.isFinite(state.bestScore)){
+    const rateCoef=new Float64Array(picked.length)
+    let flatCoef=0,constant=0
+    for(let at=0;at<picked.length;at++){
+     const x=picked[at],r=x.r,i=pickedRows[at]
+     const baseRate=knownRates[at]+fixedRates[i]+supportRates[i],baseFlat=knownFlat+fixedFlat+supportFlat
+     const atZero=recipientUpper(r,x.p,baseRate,baseFlat,aura)
+     rateCoef[at]=recipientUpper(r,x.p,baseRate+1,baseFlat,aura)-atZero
+     if(at===0)flatCoef=recipientUpper(r,x.p,baseRate,baseFlat+1,aura)-atZero
+     constant+=atZero
+    }
+    const ranked=[]
+    for(const c of types){
+     if(!c.left||!usefulTypes.has(c))continue
+     let value=flatCoef*c.effect.flat
+     for(let at=0;at<picked.length;at++)value+=rateCoef[at]*c.effect.rates[pickedRows[at]]
+     if(value>0)for(let copy=0;copy<c.left;copy++)ranked.push({c,value})
+    }
+    ranked.sort((a,b)=>b.value-a.value)
+    const chosen=ranked.slice(0,remainingNonBond[0])
+    const maximum=chosen.reduce((n,x)=>n+x.value,constant)
+    if(maximum<=state.bestScore){stats.scorePruned++;return}
+    const originals=fields.map(f=>{const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';return [s[f.field],s[mlb]]})
+    let at=0,cost=picked.reduce((n,x)=>n+x.r.cost,0)
+    const assignable=[...fields.filter(f=>f.field==='ce'),...fields.filter(f=>f.field==='reward')]
+    for(const f of assignable){
+     const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb'
+     if(at<chosen.length){
+      const c=chosen[at++].c;s[f.field]=c.id;s[mlb]=c.accountMlb!==false
+      knownFlat+=c.effect.flat
+      for(let k=0;k<picked.length;k++)knownRates[k]+=c.effect.rates[pickedRows[k]]
+      if(f.field==='ce')cost+=c.cost||0
+     }else{s[f.field]=0;s[mlb]=true}
+    }
+    for(const f of fields)if(f.field==='bond'){slots[f.p-1].bond=0;slots[f.p-1].bondMlb=true}
+    yield* supportEquipment(cost)
+    for(let k=0;k<chosen.length;k++){const c=chosen[k].c;knownFlat-=c.effect.flat;for(let at2=0;at2<picked.length;at2++)knownRates[at2]-=c.effect.rates[pickedRows[at2]]}
+    for(let k=0;k<fields.length;k++){const f=fields[k],s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';s[f.field]=originals[k][0];s[mlb]=originals[k][1]}
+    if(state.bestScore>=maximum)return
+   }
    function* equipment(j,cost){
     if(state.guidanceOnly&&(++guidedNodes>128||guidedTeams>=8))return
     stats.nodes++;if(stats.nodes%tickEvery===0)yield {type:'tick'}
