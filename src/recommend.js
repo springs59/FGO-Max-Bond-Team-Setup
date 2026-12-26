@@ -1350,6 +1350,22 @@ export function servantBondForms(svt) {
   return forms
 }
 
+// User-facing explanation groups: forms/costumes with the same recipient
+// trait profile, rarity, attribute and COST are bonus-equivalent and can be
+// swapped freely; other groups remain distinct options the solver compares.
+export function servantFormGroups(svt) {
+  if (!Array.isArray(svt?.forms) || !svt.forms.length) return []
+  const groups = new Map()
+  for (const form of servantBondForms(svt)) {
+    if (form.key === 'default') continue
+    const signature = JSON.stringify([form.rarity, form.cost, form.attribute || '',
+      (form.traitIds || []).slice().sort((a, b) => a - b)])
+    if (!groups.has(signature)) groups.set(signature, [])
+    groups.get(signature).push(form)
+  }
+  return [...groups.values()]
+}
+
 export function bestBondForm(svt, ces) {
   const cond = (ces || []).filter((ce) => hasCondition(mlbFunc(ce)))
   let best = null

@@ -70,7 +70,7 @@ import {
   savePlanner,
   saveRecSwitchMode,
 } from './user-data.js?v=appearance-multi49'
-import { assistCandidates, filterRecommendBySupportCe, formUnlocked, servantBondForms } from './recommend.js'
+import { assistCandidates, filterRecommendBySupportCe, formUnlocked, servantBondForms, servantFormGroups } from './recommend.js'
 import { renderDetailPanel } from './ui/detail-panel.js'
 import { renderQuestBonusHtml } from './ui/quest-bonus.js'
 import { queryConditionKey, queryContext, searchStatusLabel } from './ui/query-context.js'
@@ -826,6 +826,17 @@ function ceThumb(ce, ok, kind) {
   if (!ce) return ''
   if (ok === false) return `<span class="ce-fallback ${kind}">${esc(ce.name)}</span>`
   return ceImgTag(ce, `ce-art ${kind}`, kind)
+}
+
+function formGroupsHtml(slot, svt) {
+  const groups = servantFormGroups(svt)
+  if (!groups.length || groups.reduce((n, group) => n + group.length, 0) < 2) return ''
+  const lines = groups.map((group) => {
+    const mark = group.some((form) => form.key === slot.svtArtKey) ? '本方案' : '加成相同'
+    return `<div><strong>${mark}：</strong>${group.map((form) => esc(form.name || form.key)).join('、')}</div>`
+  }).join('')
+  return `<div class="meta form-groups"><div><strong>灵基 / 灵衣加成</strong></div>${lines}
+    <div>不同灵基或灵衣可能改变特性、属性、COST 与礼装命中；求解器会自动比较全部已解锁形态。只有加成相同时，才优先按账号当前战斗形象展示。</div></div>`
 }
 
 function ownedServants() {
@@ -2139,6 +2150,7 @@ function renderCard(slot, output) {
       ${anySvtNote}
       ${slot.ceMiss ? `<div class="reason">${esc(slot.ceMiss)}</div>` : ''}
       ${slot.spriteReason ? `<div class="reason">${esc(slot.spriteReason)}</div>` : ''}
+      ${!slot.isSupport && svt ? formGroupsHtml(slot, svt) : ''}
       ${renderEventBonusPanel(slot)}
       ${res && !res.eligible && slot.filled ? `<div class="reason">${res.reasonText}</div>` : ''}
       ${lines ? `<div class="lines">${lines}</div>` : ''}

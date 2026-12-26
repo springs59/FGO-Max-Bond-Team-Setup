@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { accountDisplayForm, bestBondForm, betterTarget, ceCostOf, comparePlans, filterRecommendBySupportCe, formUnlocked, frontLayouts, mixUpperBound, pickCostPlan, pickSpriteForm, recommendTeam, sanitizeGrandPosition, sanitizeSlotPins, servantBondForms, svtCostOf } from './recommend.js'
+import { accountDisplayForm, bestBondForm, betterTarget, ceCostOf, comparePlans, filterRecommendBySupportCe, formUnlocked, frontLayouts, mixUpperBound, pickCostPlan, pickSpriteForm, recommendTeam, sanitizeGrandPosition, sanitizeSlotPins, servantBondForms, servantFormGroups, svtCostOf } from './recommend.js'
 import { emptyRosterFilter, toggleFilterValue } from './filter.js'
 import { validateSnapshot } from './game-data.js'
 
@@ -2483,6 +2483,8 @@ const dualSaber = svt({
   const rec = { id: saber.id, bondLv: 5, bondCap: 10, limitCount: 4, imageLimitCount: 2, dispLimitCount: 1 }
   assert.equal(accountDisplayForm(displaySvt, rec).key, 'a1')
   assert.equal(accountDisplayForm(displaySvt, { ...rec, dispLimitCount: 0, maxAscension: 4 }).key, 'a3')
+  assert.deepEqual(servantFormGroups(displaySvt).map((group) => group.map((form) => form.key)), [['a1', 'a2', 'a3']])
+  assert.equal(servantFormGroups({ ...displaySvt, forms: [...displaySvt.forms, { key: 'c900', name: '不同加成', traitIds: [102], cost: 9 }] }).length, 2)
   const out = recommendTeam({
     base: 815,
     servants: [displaySvt],
