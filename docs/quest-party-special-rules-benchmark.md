@@ -79,3 +79,5 @@ activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以
 2026-12-26 完成 gap=2 收尾并重新合入：该 fallback 队的连续排序前 11 张礼装值之和为 80,125.2，**第 12 张（第一张未选）把连续上界降到 79,690.3**，最后一选 3044.1 与下一选 2609.2 严格分离。于是加入 **strict-cutoff alternative proof**：如果 `chosen` 最后一项严格大于第一项未选，那么任何其它礼装多重集的连续上界 ≤ `continuous - lastChosen + firstExcluded`；该值 floor 后 ≤ 当前 best 时，可以安全地证明 incumbent 对该队最优。fallback 队因此 `floor(79,690.3)=79,690 ≤ 80,123`，立即被剪掉。
 
 合入后 15 秒基准回到 fast-path 速度：`nodes=2,048`、`scorePruned=77,690`、best 80,123（约 3.4s）；60 秒 `nodes=8,448`、`scorePruned=348,118`，仍 `maximumProven=false`（说明后面还有其他未完成的队伍枚举，但 627 分 fallback 已解决）。相关 oracle / all-settled / multi-grand 测试通过。
+
+同日 300 秒复测：前约 250 秒维持 fast path（35,584 nodes / 1.32M scorePruned），随后 `nodes` 在几秒内暴涨到 3.7M，最终 `nodes=3,769,344`、`scorePruned=4,685,651`、best 仍 80,123、`maximumProven=false`。说明 627 分 fallback 已解决，但后面还有 **至少一个新的 fallback team** 未定位；下一步继续抓它的 probe 后 upper/actual 差值。`同分折叠` 的推荐队伍 tab 已按 total 分组，但“全部已计算”结果仍按等效方案组计数，全局同分折叠尚未实现。
