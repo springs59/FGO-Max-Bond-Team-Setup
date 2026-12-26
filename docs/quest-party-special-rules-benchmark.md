@@ -58,3 +58,12 @@ AI 打开后节点吞吐更高，但 15 秒内没有超过 off 找到的最高�
 activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以及额外的被动上界；`proveScoreTeamsCeFirst` 目前对 `partyConstraints` 直接回退到 `quest-party-enumerator`。顶部礼装探针已经把固定队伍礼装子问题基本变成 O(T log T)，但还要扫描大量队伍；300 秒扫过约 129 万次队伍/冠位组合仍没有完成证明。下一步是队伍级上界或对队伍枚举做 DP/并行化；collecting 阶段的全量 tie 收集也仍需处理。任何新的快速路径都必须保留 `scoreUpper` 的严格上界性质，并保留 collecting 阶段的全部同分（含全部礼装）枚举。
 
 2026-12-26 修复玛修永久 Buff 后再次诊断（8 秒）：fast probe 进入 `10,681` 次，其中 `10,679` 次被 maximum 剪枝，`1` 次由 probe 见证直接完成，但有 **1 个 team/grand 组合** 在 probe 后 `state.bestScore` 仍低于线性 maximum，于是回退旧递归并耗尽大部分时间（`nodes=453,888`）。这说明当前性能瓶颈不是 fast path 失效，而是这一个上界不紧/未见证家的组合；下一步应找出该组合并收紧 ordinary upper 或补充可证明的线性条件。
+
+2026-12-26 继续定位到该 fallback 组合：
+
+- 队伍：100200(Alter Saber, p1)、100100(Artoria, p2)、600100(佐々木小次郎, p3)、400100(メドゥーサ, p4)、500100(メディア, p5)、800100(玛修, 形态 `c800190`, p6)；
+- 冠位位：`[1,3,4,5,6]`；
+- `maximum=80,750`，probe 后 `state.bestScore=80,123`（差 627）；`aura=200`，`rateCoef=[7,7,7,5,5,5]`，`flatCoef=1`，`constant=43,050`；
+- chosen 11 张礼装包含 4 张高收益活动/羁绊礼装和 `9308100..9308160` 的 7 张「英霊逢魔」条件系列礼装。
+
+下一步应把该候选的 packed team 真正 `hydrate` 得到的精确分与逐项 ceiling 对照，定位 627 的差异来自条件礼装效果、Buff 光环归属还是 floor/upper 的松弛；修正后该 fallback 才能安全剪枝。
