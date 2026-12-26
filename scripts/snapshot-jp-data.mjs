@@ -4,6 +4,7 @@ import { stableJson } from './write-if-changed.mjs'
 import { baseDataVersionOf } from './index-fingerprints.mjs'
 import { buildQuestBrowserIndex } from './build-quest-browser-index.mjs'
 import { loadPermanentQuestSources } from './quest-access-source.mjs'
+import { loadNonEventQuestTypes, loadSpecialWarQuests } from './quest-type-discovery.mjs'
 import { enrichQuestBond } from './enrich-quest-bond.mjs'
 import { slimServants, slimCes, slimTraits, snapshotQuests, liveLimitedEventWars, stampEventQuests } from '../src/game-data.js'
 import { buildBondBonusSnapshot, bondBonusPublishDecision } from '../src/bond/snapshot.js'
@@ -12,13 +13,18 @@ import { validateRegionalSnapshot } from '../src/regional-data.js'
 export async function buildJpSnapshot({ pull, enrichFormPassives, previous = null }) {
   const region = 'JP'
   const required = value => { if (!Array.isArray(value) || !value.length) throw Error('JP export missing'); return value }
-  const [nice, basic, equips, eventsNice, basicEvents, wars, free, main, strengthen, interlude] = await Promise.all([
+  const [nice, basic, equips, eventsNice, basicEvents, wars] = await Promise.all([
     pull('/export/JP/nice_servant.json'), pull('/export/JP/basic_servant.json'),
     pull('/export/JP/nice_equip.json'), pull('/export/JP/nice_event.json'),
     pull('/export/JP/basic_event.json'), pull('/export/JP/basic_war.json'),
-    pull('/basic/JP/quest/phase/search?type=free'), pull('/basic/JP/quest/phase/search?type=main'),
-    pull('/basic/JP/quest/phase/search?warId=1001'), pull('/basic/JP/quest/phase/search?type=friendship'),
   ])
+  // Enumerate every non-event NiceQuestType from Atlas' own schema. This
+  // automatically picks up newly introduced types (for example warBoard,
+  // heroballad or any future enum member) instead of maintaining type=...
+  // pulls by hand. Event-typed quests under special non-event wars (growth,
+  // interlude, advanced and future families) come from the war scan below.
+  const questTypeRows = await loadNonEventQuestTypes(pull, region)
+  const specialWars = await loadSpecialWarQuests(pull, region, wars)
   const basics = new Map(required(basic).map(s => [s.id, s]))
   for (const row of required(nice)) if (!Number.isInteger(row.cost) || row.cost < 0) throw Error('JP COST missing: ' + row.id)
   const servants = slimServants(await enrichFormPassives(nice.map(s => ({ ...basics.get(s.id), ...s })), region))
@@ -26,7 +32,7 @@ export async function buildJpSnapshot({ pull, enrichFormPassives, previous = nul
   const bondBonuses = { ...buildBondBonusSnapshot({ servantsNice: nice, eventsNice: required(eventsNice), basicEvents: required(basicEvents) }), region }
   const decision = bondBonusPublishDecision({ previous: previous?.bondBonuses, candidate: bondBonuses })
   if (!decision.ok) throw Error(decision.errors.join('; '))
-  const rawQuests = [...required(free), ...(main || []), ...(strengthen || []), ...(interlude || [])]
+  const rawQuests = [...questTypeRows.rows, ...specialWars.rows]
   const permanent = await loadPermanentQuestSources({ pull, events: eventsNice, wars, region })
   rawQuests.push(...permanent.rows)
   const eventWars = liveLimitedEventWars(eventsNice, Date.now() / 1000, region)

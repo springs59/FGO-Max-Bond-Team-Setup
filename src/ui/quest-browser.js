@@ -2,7 +2,9 @@ import { isLiveQuest, isLimitedEventQuest, isBattleQuest, questKindOf, questSele
 import { questAvailability, questUnlockTags, permanentEnd } from '../quest-availability.js'
 
 export const QUEST_CATEGORIES = [['event', '当前限时活动'], ['permanent', '常驻 / 主线物语'], ['free', '自由本'], ['main', '主线剧情'],
-  ['strengthen', '强化关卡'], ['interlude', '幕间物语'], ['daily', '每日任务'], ['grand', '冠位研钻'], ['once', '一次通关'], ['all', '全部关卡']]
+  ['strengthen', '强化关卡'], ['interlude', '幕间物语'], ['daily', '每日任务'], ['grand', '冠位研钻'],
+  ['warboard', '圣杯战线'], ['heroballad', '英灵传承'], ['advanced', '进阶关卡'], ['azrael', '试炼关卡'],
+  ['once', '一次通关'], ['other', '其他关卡'], ['all', '全部关卡']]
 const clean = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim()
 const CJK_FOLD = { 憶: '忆', 戰: '战', 戦: '战', 終: '终' }
 const foldCjk = value => String(value || '').replace(/[憶戰戦終]/g, ch => CJK_FOLD[ch])
@@ -29,6 +31,11 @@ export function questCategory(quest) {
   const kind = questKindOf(quest)
   if (kind === 'strengthen') return 'strengthen'
   if (kind === 'interlude') return 'interlude'
+  if (kind === 'warboard') return 'warboard'
+  if (kind === 'heroballad') return 'heroballad'
+  if (kind === 'advanced') return 'advanced'
+  if (kind === 'azrael') return 'azrael'
+  if (kind === 'other') return 'other'
   const availability = questAvailability(quest)
   if (['main-interlude', 'permanent-event'].includes(availability)) return 'permanent'
   if (availability === 'main-story' && quest.type !== 'free') {
@@ -49,6 +56,11 @@ export function questContent(quest) {
   const category = questCategory(quest)
   if (category === 'strengthen') return ['once', '强化关卡']
   if (category === 'interlude') return ['once', '幕间物语']
+  if (category === 'warboard') return ['farm', '圣杯战线']
+  if (category === 'heroballad') return ['other', '英灵传承']
+  if (category === 'advanced') return ['farm', '进阶关卡']
+  if (category === 'azrael') return ['farm', '试炼关卡']
+  if (category === 'other') return ['other', '其他关卡']
   if (category === 'permanent') {
     if (quest.type === 'main') return ['story', '主线物语']
     if (questRepeatability(quest)[0] === 'repeat' || quest.type === 'free') return ['farm', '常驻周回']

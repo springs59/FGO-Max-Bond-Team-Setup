@@ -17,6 +17,14 @@ const strengthen = { id: 13, phase: 1, type: 'event', name: '强化关卡 斯巴
 const interlude = { id: 14, phase: 1, type: 'friendship', name: '圣剑觉醒', display: '圣剑觉醒',
   war: '幕间物语', spot: '幕间物语', bond: 830, ap: 15, openedAt: 1, closedAt: 2145888000, afterClear: 'close' }
 const chapterInterlude = { ...interlude, id: 15, war: '特异点F\n燃烧污染都市 冬木', availabilityKind: 'main-story' }
+const warBoard = { id: 16, phase: 1, type: 'warBoard', name: '影之战线I 开幕战', display: '影之战线I 开幕战',
+  war: '迦勒底之门', spot: '迦勒底之门', bond: 15690, ap: 40, openedAt: 1, closedAt: 2145888000, afterClear: 'repeatLast' }
+const heroBallad = { ...interlude, id: 17, type: 'heroballad', name: '英灵传承测试', display: '英灵传承测试', war: '英灵传承', spot: '', afterClear: 'close' }
+const futureType = { ...free, id: 18, type: 'futureQuestType', name: '未来未知类型测试', display: '未来未知类型测试', war: '未来章节', afterClear: 'close' }
+const mainChapter = { ...free, id: 19, type: 'main', name: '冬木主线测试', display: '冬木主线测试', war: '特异点F 冬木', eventId: 0, availabilityKind: 'main-story', afterClear: 'close' }
+const advanced = { ...interlude, id: 20, type: 'event', name: '战斗训练程序 三骑士篇', display: '战斗训练程序 三骑士篇', war: '进阶关卡', spot: '进阶关卡', afterClear: 'repeatLast' }
+const azrael = { ...advanced, id: 21, name: '地狱试炼 妖精乱舞', display: '地狱试炼 妖精乱舞', war: 'アズライールの廟', spot: 'アズライールの廟' }
+const cnGate = { ...farm, id: 22, type: 'event', eventId: 0, name: '魔力礼装关卡', display: '魔力礼装关卡', war: '迦勒底之门', spot: '迦勒底之门', openedAt: 1, closedAt: 2145888000 }
 assert.equal(questGroupLabel(strengthen), '强化关卡')
 assert.equal(questGroupLabel(interlude), '幕间物语')
 assert.equal(questKindOf(strengthen), 'strengthen')
@@ -29,6 +37,31 @@ assert.deepEqual(questContent(interlude), ['once', '幕间物语'])
 assert.deepEqual(browseQuests([strengthen, interlude, chapterInterlude], { category: 'strengthen', now }).map(q => q.id), [13])
 assert.deepEqual(browseQuests([strengthen, interlude, chapterInterlude], { category: 'interlude', now }).map(q => q.id), [14, 15])
 assert.equal(browseQuests([strengthen, interlude, chapterInterlude], { category: 'permanent', now }).length, 0)
+assert.equal(questGroupLabel(warBoard), '圣杯战线')
+assert.equal(questKindOf(warBoard), 'warboard')
+assert.equal(questCategory(warBoard), 'warboard')
+assert.deepEqual(questContent(warBoard), ['farm', '圣杯战线'])
+assert.deepEqual(browseQuests([warBoard], { category: 'warboard', now }).map(q => q.id), [16])
+assert.equal(questKindOf(heroBallad), 'heroballad')
+assert.equal(questCategory(heroBallad), 'heroballad')
+assert.equal(questGroupLabel(heroBallad), '英灵传承')
+assert.equal(questKindOf(futureType), 'other')
+assert.equal(questCategory(futureType), 'other')
+assert.deepEqual(questContent(futureType), ['other', '其他关卡'])
+assert.deepEqual(browseQuests([futureType], { category: 'other', now }).map(q => q.id), [18])
+assert.equal(questKindOf(mainChapter), 'main')
+assert.equal(questCategory(mainChapter), 'main')
+assert.equal(questGroupLabel(advanced), '进阶关卡')
+assert.equal(questKindOf(advanced), 'advanced')
+assert.equal(questCategory(advanced), 'advanced')
+assert.deepEqual(questContent(advanced), ['farm', '进阶关卡'])
+assert.deepEqual(browseQuests([advanced], { category: 'advanced', now }).map(q => q.id), [20])
+assert.equal(questGroupLabel(azrael), '试炼关卡')
+assert.equal(questKindOf(azrael), 'azrael')
+assert.equal(questCategory(azrael), 'azrael')
+assert.equal(questGroupLabel(cnGate), '每日其他')
+assert.equal(questKindOf(cnGate), 'daily')
+assert.equal(questCategory(cnGate), 'daily')
 assert.equal(questCategory(story), 'event')
 assert.deepEqual(questContent(story), ['story', '活动主线'])
 assert.deepEqual(questContent(farm), ['farm', '活动周回'])

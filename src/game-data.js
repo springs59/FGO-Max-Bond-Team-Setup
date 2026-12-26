@@ -616,12 +616,16 @@ export function questSelectKey(quest) {
 
 export function questGroupLabel(quest) {
   if (quest?.type === 'grand' || quest?.questType === 'grand' || /冠位研钻|冠位研鑽/.test(`${quest?.name || ''} ${quest?.war || ''}`)) return '冠位研钻战'
+  if (quest?.type === 'warBoard') return '圣杯战线'
+  if (quest?.type === 'heroballad') return '英灵传承'
   if (quest?.type === 'friendship' || /幕间物语|幕間物語/.test(`${quest?.war || ''} ${quest?.spot || ''}`)) return '幕间物语'
   if (/强化关卡|強化クエスト/.test(quest?.war || '') || /强化任务|強化任務/.test(quest?.spot || '')) return '强化关卡'
+  if (/进阶关卡|アドバンスドクエスト/.test(`${quest?.war || ''} ${quest?.spot || ''}`)) return '进阶关卡'
+  if (/アズライールの廟|阿兹拉尔之庙/.test(`${quest?.war || ''} ${quest?.spot || ''}`)) return '试炼关卡'
   const display = `${quest?.display || ''} ${quest?.name || ''}`
   if (/修炼场|修練場/.test(display)) return '每日修炼场'
   if (/宝物库|宝物庫/.test(display)) return '宝物库'
-  if (/每日|カルデアゲート|曜日|日替わり/.test(quest?.war || '')) return '每日其他'
+  if (/每日|カルデアゲート|迦勒底之门|Chaldea Gate|曜日|日替わり/.test(quest?.war || '')) return '每日其他'
   return String(quest?.war || '自由本').replace(/\s+/g, ' ')
 }
 
@@ -645,7 +649,7 @@ function sortGroupQuests(label, quests) {
   })
 }
 
-const GROUP_HEAD = ['每日修炼场', '宝物库', '冠位研钻战', '强化关卡', '幕间物语', '每日其他']
+const GROUP_HEAD = ['每日修炼场', '宝物库', '冠位研钻战', '强化关卡', '幕间物语', '圣杯战线', '英灵传承', '进阶关卡', '试炼关卡', '每日其他']
 
 export function questSelectGroups(list) {
   const buckets = new Map()
@@ -665,8 +669,14 @@ export const QUEST_KINDS = [
   ['event', '活动副本'],
   ['strengthen', '强化关卡'],
   ['interlude', '幕间物语'],
+  ['warboard', '圣杯战线'],
+  ['heroballad', '英灵传承'],
+  ['advanced', '进阶关卡'],
+  ['azrael', '试炼关卡'],
   ['daily', '每日其他'],
+  ['main', '主线剧情'],
   ['free', '自由本'],
+  ['other', '其他关卡'],
 ]
 
 export const TRAIN_CLASSES = [
@@ -682,14 +692,23 @@ export const TRAIN_CLASSES = [
 export const QUEST_DIFFS = ['初级', '中级', '上级', '超级', '极级']
 
 export function questKindOf(quest) {
+  // Structured type is authoritative: a future Atlas type must not silently
+  // fall through to 自由本 just because its display name has no known word.
   const label = questGroupLabel(quest)
   if (label === '每日修炼场') return 'train'
   if (label === '宝物库') return 'vault'
   if (label === '冠位研钻战') return 'grand'
   if (label === '强化关卡') return 'strengthen'
   if (label === '幕间物语') return 'interlude'
+  if (label === '圣杯战线') return 'warboard'
+  if (label === '英灵传承') return 'heroballad'
+  if (label === '进阶关卡') return 'advanced'
+  if (label === '试炼关卡') return 'azrael'
   if (label === '每日其他') return 'daily'
   if (isLimitedEventQuest(quest)) return 'event'
+  if (quest?.type === 'main') return 'main'
+  if (quest?.type === 'event') return 'event'
+  if (quest?.type && quest.type !== 'free') return 'other'
   return 'free'
 }
 

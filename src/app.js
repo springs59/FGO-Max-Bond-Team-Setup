@@ -1181,9 +1181,9 @@ function questCascadeHtml() {
     parts.push(`<select id="questDiff">${selectOptions(diffs, state.questDiff, '难度')}</select>`)
   } else if (kind === 'grand') {
     parts.push(`<select id="questClassPick">${selectOptions(GRAND_QUEST_CLASSES, state.questClass, '职阶')}</select>`)
-  } else if (kind === 'daily' || kind === 'strengthen' || kind === 'interlude') {
+  } else if (['daily', 'strengthen', 'interlude', 'main', 'warboard', 'heroballad', 'advanced', 'azrael', 'other'].includes(kind)) {
     const selected = state.questId ? `${state.questId}:${state.questPhase}` : ''
-    parts.push(`<select id="questPick">${selectOptions(questOptionItems(questsOfKind(list, kind), kind === 'interlude'), selected, '关卡')}</select>`)
+    parts.push(`<select id="questPick">${selectOptions(questOptionItems(questsOfKind(list, kind), ['interlude', 'main', 'warboard', 'heroballad', 'advanced', 'azrael', 'other'].includes(kind)), selected, '关卡')}</select>`)
   } else if (kind === 'event') {
     const wars = eventWars(list).map((war) => [war, war])
     const selected = state.questId ? `${state.questId}:${state.questPhase}` : ''
@@ -4081,4 +4081,3 @@ function bindAccountImportHooks() {
 
 bindAccountImportHooks()
 boot()
-

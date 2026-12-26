@@ -14,18 +14,23 @@ const event = { id: 9001, type: 'eventQuest', name: 'JP current event', warIds: 
 const calls = []
 const exports = {
   nice_servant: servants, basic_servant: servants, nice_equip: ces,
-  nice_event: [event], basic_event: [event], basic_war: [{ id: 700, name: 'カルデアゲート' }],
+  nice_event: [event], basic_event: [event],
+  basic_war: [{ id: 700, name: 'カルデアゲート' }, { id: 1001, name: '強化クエスト' }, { id: 1003, name: '幕間の物語' }],
 }
 async function pull(path) {
   calls.push(path)
-  assert.ok(path.includes('/JP/'), 'every private read must target JP: ' + path)
+  assert.ok(path === '/openapi.json' || path.includes('/JP/'), 'every private read must target JP: ' + path)
+  if (path === '/openapi.json') return { components: { schemas: { NiceQuestType: { enum: ['main', 'free', 'friendship', 'event', 'heroballad', 'warBoard', 'autoExecute', 'futureQuestType'] } } } }
   const file = path.match(/\/export\/JP\/(.+)\.json$/)?.[1]
   if (file) return exports[file]
   if (path.includes('type=free')) return [quest(1, 'free', 1)]
   if (path.includes('type=main')) return [quest(2, 'main', 1), quest(5, 'main', 1, 'Zero bond scene')]
+  if (path.includes('type=warBoard')) return [{ ...quest(8, 'warBoard', 9152, '聖杯戦線 テスト'), warLongName: '聖杯戦線' }]
+  if (/type=(heroballad|autoExecute|futureQuestType)/.test(path)) return []
   if (path.includes('warId=701')) return [quest(4, 'event', 701)]
   if (path.includes('warId=700')) return [{ ...quest(3, 'daily', 700, '剣の修練場'), warLongName: 'カルデアゲート' }]
   if (path.includes('warId=1001')) return [{ ...quest(6, 'event', 1001, '強化クエスト テスト'), warLongName: '強化クエスト', afterClear: 'close' }]
+  if (path.includes('warId=1003')) return [{ ...quest(7, 'friendship', 1003, '幕間テスト'), warLongName: '幕間の物語', afterClear: 'close' }]
   if (path.includes('type=friendship')) return [{ ...quest(7, 'friendship', 1003, '幕間テスト'), warLongName: '幕間の物語', afterClear: 'close' }]
   const raw = path.match(/\/raw\/JP\/quest\/(\d+)\/(\d+)$/)
   assert.ok(raw, 'unexpected read: ' + path)
@@ -37,13 +42,15 @@ const first = await buildJpSnapshot({ pull, enrichFormPassives })
 assert.equal(validateRegionalSnapshot(first, 'JP').ok, true)
 assert.equal(first.servants.length, 401)
 assert.equal(first.ces.length, 101)
-assert.equal(first.quests.length, 6)
+assert.equal(first.quests.length, 7)
 assert.ok(first.quests.every(q => q.bond === 800 + q.id && q.region === 'JP'))
 assert.equal(first.quests.find(q => q.id === 4).eventId, 9001)
 assert.equal(first.quests.find(q => q.id === 6).type, 'event')
 assert.equal(first.quests.find(q => q.id === 7).type, 'friendship')
+assert.equal(first.quests.find(q => q.id === 8).type, 'warBoard')
 assert.equal(first.questBrowserIndex.region, 'JP')
 assert.equal(first.questBrowserIndex.quests[2].afterClear, 'close')
+assert.ok(calls.includes('/basic/JP/quest/phase/search?type=futureQuestType'), 'newly added Atlas quest types are fetched automatically')
 assert.equal(first.servants[0].abilities[0].name, 'JP skill')
 assert.equal(first.servants[0].forms.find(f => f.key === 'a4').rarity, 5)
 assert.equal(first.bondBonuses.region, 'JP')
