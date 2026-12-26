@@ -18,6 +18,8 @@ Atlas OpenAPI `NiceRestrictionType` 还声明了 8 个当前快照未遇到、�
 `rarity`, `totalCost`, `lv`, `alloutBattleUniqueSvt`, `dataLostBattleUniqueSvt`,
 `fixedMyGrandSvt`, `myGrandSvtPositionMain`, `myGrandSvtOrSupportGrandSvt`.
 
+2026-12-26 进一步扫描了本地全部原始 Atlas quest-phase dump（CN/JP main/free/event/warBoard/special 等），这 8 个枚举的出现次数均为 0；没有可用于核验的真实相位样本，因此暂不凭名字猜语义实现，保持明确 unsupported。
+
 审计脚本在每次数据刷新后列出它们（`enumWithoutHandler`），而不是等玩家遇到后才排查。
 
 ## “自动识别”的边界与方案
