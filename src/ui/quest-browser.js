@@ -104,7 +104,7 @@ export function browseQuests(list, { category = 'all', content = '', war = '', q
     const live = q => isLiveQuest(q, now) ? 0 : 1
     const farm = q => questContent(q)[0] === 'farm' ? 0 : 1
     const started = q => Number(q.openedAt) || 0
-    return live(a) - live(b) || farm(a) - farm(b) || started(a) - started(b) || Number(b.bond) - Number(a.bond) || Number(a.id) - Number(b.id)
+    return live(a) - live(b) || farm(a) - farm(b) || started(b) - started(a) || Number(b.bond) - Number(a.bond) || Number(a.id) - Number(b.id)
   })
 }
 

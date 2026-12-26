@@ -743,8 +743,8 @@ export function eventWars(list, now = Date.now() / 1000) {
   return sortQuestWarsByStart(list, [...new Set(liveQuestsOfKind(list, 'event', now).map((quest) => warLabel(quest, '活动副本')))])
 }
 
-// In-game release order is the stable way to browse chapters/events. A war's
-// start is the earliest openedAt among its quests; unknown times sort last.
+// In-game release order is the stable way to browse chapters/events. Newest
+// first; a war's start is the earliest openedAt among its quests, unknown last.
 export function sortQuestWarsByStart(list, names) {
   const starts = new Map()
   for (const quest of list || []) {
@@ -752,7 +752,7 @@ export function sortQuestWarsByStart(list, names) {
     const at = Number(quest.openedAt) || 0
     if (!starts.has(name) || at < starts.get(name)) starts.set(name, at)
   }
-  return [...names].sort((a, b) => (starts.get(a) ?? Infinity) - (starts.get(b) ?? Infinity) || a.localeCompare(b, 'zh'))
+  return [...names].sort((a, b) => (starts.get(b) ?? -Infinity) - (starts.get(a) ?? -Infinity) || a.localeCompare(b, 'zh'))
 }
 
 export function questsInWar(list, war, kind = 'free', now = Date.now() / 1000) {

@@ -128,8 +128,8 @@ assert.equal(browseQuests([decorateQuest(memorial)], { query: '终章', now }).l
 // not alphabet or bond-only order.
 const earlyWarQuest = { ...free, id: 30, openedAt: 100, war: '早开章节', bond: 1 }
 const lateWarQuest = { ...free, id: 31, openedAt: 300, war: '晚开章节', bond: 999 }
-assert.deepEqual(sortQuestWarsByStart([lateWarQuest, earlyWarQuest], ['晚开章节', '早开章节']), ['早开章节', '晚开章节'])
-assert.deepEqual(browseQuests([lateWarQuest, earlyWarQuest], { category: 'free', now: 400 }).map(q => q.id), [30, 31])
+assert.deepEqual(sortQuestWarsByStart([lateWarQuest, earlyWarQuest], ['晚开章节', '早开章节']), ['晚开章节', '早开章节'])
+assert.deepEqual(browseQuests([lateWarQuest, earlyWarQuest], { category: 'free', now: 400 }).map(q => q.id), [31, 30])
 assert.deepEqual(rememberQuest(['1:2', '2:2'], story), ['1:2', '2:2'])
 const store = { data: new Map(), getItem(key) { return this.data.get(key) }, setItem(key, value) { this.data.set(key, value) } }
 assert.equal(saveRecentQuests(['1:2'], 'CN', store), true)
