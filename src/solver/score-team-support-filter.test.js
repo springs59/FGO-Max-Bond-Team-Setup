@@ -9,6 +9,11 @@ const rec=(id,score=100)=>({score,domain:0,packed:{slots:[{p:1,f:1,s:0,svt:1,ce:
 const index=createSupportIndex();index.add(rec(101),null);index.add(rec(102,90),null)
 assert.deepEqual(index.summary(100),[{id:101,score:100,bestCount:1,otherCount:0},{id:102,score:90,bestCount:0,otherCount:1}])
 assert.deepEqual(index.summary(120).map(r=>[r.id,r.bestCount,r.otherCount]),[[101,0,1],[102,0,1]],'A new maximum reclassifies earlier results')
+assert.deepEqual(index.buckets(101),[{score:100,count:1}])
+assert.deepEqual(index.buckets(102),[{score:90,count:1}])
+assert.deepEqual(index.buckets(999),[],'An unseen support CE has no score buckets')
+index.add(rec(101,80),null)
+assert.deepEqual(index.buckets(101),[{score:100,count:1},{score:80,count:1}],'Support buckets are exact counts in descending score order')
 {
   const events=[];let searches=0
   const query={ok:true,initial:null,equivalenceCatalogs:[null],state:{bestScore:100,compact:false,complete:false,maximumProven:true,stats:{nodes:123}},
@@ -22,6 +27,11 @@ assert.deepEqual(index.summary(120).map(r=>[r.id,r.bestCount,r.otherCount]),[[10
   await controller.page({id:1,request:1,supportCeId:102})
   result=events.at(-1).result.value
   assert.equal(result.scoreTeamResults.matchingBestCount,71);assert.equal(result.plans.length,64)
+  assert.equal(result.scoreTeamResults.matchingScoreGroupCount,1)
+  assert.deepEqual(result.scoreTeamResults.matchingScoreBuckets,[{score:100,count:71}],'Filtered score buckets only count teams for that support CE')
+  assert.equal(result.scoreTeamResults.matchingScoreBucketsSupportCeId,102)
+  assert.equal(result.scoreTeamResults.scoreGroupCount,2)
+  assert.deepEqual(result.scoreTeamResults.scoreBuckets,[{score:100,count:135},{score:90,count:1}],'Global score buckets stay global while a support filter is active')
   assert.equal(result.plans[0].scoreFamilyRef.offset,64,'Filtered refs still address the original archive')
   assert.ok(result.plans.every(p=>p.slots.find(s=>s.isSupport).ceId===102))
   await controller.page({id:1,request:2,offset:64})
@@ -33,10 +43,17 @@ assert.deepEqual(index.summary(120).map(r=>[r.id,r.bestCount,r.otherCount]),[[10
   assert.equal(lines[0].selectedTeam.slots.find(s=>s.isSupport).ceId,102)
   await controller.page({id:1,request:3,supportCeId:103});result=events.at(-1).result.value
   assert.equal(result.scoreTeamResults.kind,'other');assert.equal(result.total,90);assert.equal(result.scoreTeamResults.bestScore,100)
+  assert.deepEqual(result.scoreTeamResults.matchingScoreBuckets,[{score:90,count:1}])
+  assert.equal(result.scoreTeamResults.matchingScoreBucketsSupportCeId,103)
+  assert.deepEqual(result.scoreTeamResults.scoreBuckets,[{score:100,count:135},{score:90,count:1}])
   await controller.page({id:1,request:4,supportCeId:999});result=events.at(-1).result.value
   assert.equal(result.ok,false);assert.equal(result.scoreTeamResults.complete,true);assert.equal(result.scoreTeamResults.supportCeOptions.length,3)
+  assert.deepEqual(result.scoreTeamResults.matchingScoreBuckets,[])
+  assert.equal(result.scoreTeamResults.matchingScoreBucketsSupportCeId,999)
   await controller.page({id:1,request:5,supportCeId:null});result=events.at(-1).result.value
   assert.equal(result.plans.length,64);assert.equal(result.scoreTeamResults.matchingBestCount,135);assert.equal(result.scoreTeamResults.matchingOtherCount,1)
+  assert.deepEqual(result.scoreTeamResults.matchingScoreBuckets,result.scoreTeamResults.scoreBuckets,'Removing the filter restores the global score buckets')
+  assert.equal(result.scoreTeamResults.matchingScoreBucketsSupportCeId,null)
   assert.equal(searches,1);assert.deepEqual(query.state.stats,{nodes:123},'Result filtering never invokes the solver or changes its proof/stats')
 }
 const ce=(id,rate)=>({id,name:'C'+id,cost:1,skills:[0,4].map(n=>({condLimitCount:n,funcs:[{target:'ptFull',rate,followerRate:rate,add:0,tvals:[],andTvals:[]}]}))})
@@ -53,10 +70,14 @@ const opts={servants,ces:[ce(101,100),ce(102,100),ce(103,50),ce(999,0)],base:100
   }
   let result=events.at(-1).result.value
   assert.deepEqual(new Set(result.scoreTeamResults.supportCeOptions.map(r=>r.id)),expected,'The summary matches an independent physical expansion of the collected archive')
+  assert.equal(result.scoreTeamResults.matchingScoreGroupCount,result.scoreTeamResults.matchingScoreBuckets.length)
+  assert.equal(result.scoreTeamResults.matchingScoreBuckets.reduce((n,b)=>n+b.count,0),result.scoreTeamResults.matchingAllCount,'Unfiltered score buckets sum to the full archive')
   assert.ok(expected.has(102),'A non-representative equivalent CE is a real result option')
   assert.ok(!expected.has(999),'An unused encyclopedia CE is absent')
   await controller.page({id:2,request:1,supportCeId:102});result=events.at(-1).result.value
   assert.ok(result.plans.length);assert.ok(result.plans.every(p=>p.slots.find(s=>s.isSupport).ceId===102))
+  assert.equal(result.scoreTeamResults.matchingScoreBuckets.reduce((n,b)=>n+b.count,0),result.scoreTeamResults.matchingAllCount,'Filtered score buckets sum to the filtered archive')
+  assert.ok(result.scoreTeamResults.matchingScoreBuckets.some(b=>b.score===result.scoreTeamResults.bestScore&&b.count===result.scoreTeamResults.matchingBestCount))
   const physical=new Map(),literal=createScoreTeamSearch({...opts,scoreTeamAudit:{compact:false}})
   for(const e of literal.iterator)if(e.type==='team')physical.set(physicalVariantKey(e.record.packed.slots),literal.hydrate(e.record))
   let plan=result.plans[0];const visited=new Set([physicalVariantKey(plan)])

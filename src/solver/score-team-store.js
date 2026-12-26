@@ -20,7 +20,7 @@ export async function createScoreTeamStore({directory=null,pageSize=SCORE_PAGE_S
     }
   }
   const buckets=new Map(),memory=new Map(),pendingBuckets=new Map()
-  let total=0,closed=false,peakBufferedRecords=0,bufferedRecords=0,dedup=null
+  let total=0,closed=false,peakBufferedRecords=0,bufferedRecords=0,dedup=null,scoreSummary=null
   const fileName=(score,page)=>`${score}-${page}.json`
   async function flush(b){
     if(!b.pending.length)return
@@ -59,15 +59,17 @@ export async function createScoreTeamStore({directory=null,pageSize=SCORE_PAGE_S
       if(!b.pending.length&&b.count%pageSize){
         b.pending=(await read(b,Math.floor(b.count/pageSize))).slice();bufferedRecords+=b.pending.length
       }
-      b.pending.push(record);b.count++;total++
+      b.pending.push(record);b.count++;total++;scoreSummary=null
       bufferedRecords++;pendingBuckets.delete(b.score);pendingBuckets.set(b.score,b)
       if(!Number.isSafeInteger(total))throw Error('配队数量超出精确计数范围')
       peakBufferedRecords=Math.max(peakBufferedRecords,bufferedRecords)
       if(b.pending.length===pageSize)await flush(b)
       while(bufferedRecords>pageSize*4)await flush(pendingBuckets.values().next().value)
     },
-    stats(bestScore){return {bestScore:Number.isFinite(bestScore)?bestScore:null,
+    stats(bestScore){scoreSummary??=[...buckets.values()].map(b=>({score:b.score,count:b.count})).sort((a,b)=>b.score-a.score)
+      return {bestScore:Number.isFinite(bestScore)?bestScore:null,
       bestCount:buckets.get(bestScore)?.count||0,otherCount:total-(buckets.get(bestScore)?.count||0),total,
+      scoreGroupCount:scoreSummary.length,scoreBuckets:scoreSummary.map(b=>({...b})),
       diskBacked:Boolean(root),pageSize,peakBufferedRecords}},
     async page({bestScore,kind='best',offset=0,limit=pageSize,filter=null}={}){
       if(!['all','best','other'].includes(kind)||!Number.isSafeInteger(offset)||offset<0||!Number.isInteger(limit)||limit<1||limit>256){const error=Error('配队分页请求无效');error.name='ScorePageRequestError';throw error}
@@ -123,7 +125,7 @@ export async function createScoreTeamStore({directory=null,pageSize=SCORE_PAGE_S
       closed=true
       dedup?.close()
       if(root)for await(const [name] of root.entries())await root.removeEntry(name)
-      buckets.clear();memory.clear()
+      buckets.clear();memory.clear();scoreSummary=null
     },
   }
 }

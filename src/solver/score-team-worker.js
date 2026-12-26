@@ -22,17 +22,20 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
   function invalidate(job){job.failed=true;job.cancelled=true;job.query.state.complete=false;job.query.state.maximumProven=false}
   const catalogOf=(job,record)=>job.query.equivalenceCatalogs?.[record?.domain]
   const previewRecord=job=>job.previewRecord||(job.preview?{score:job.query.state.bestScore,packed:{slots:packedTeamOf(job.preview)}}:null)
-  function supportInfo(job,id=job.supportCeId??null){
-    const stats=job.store.stats(job.query.state.bestScore),options=job.supportIndex.summary(job.query.state.bestScore),preview=previewRecord(job)
+  function supportInfo(job,id=job.supportCeId??null,stats=job.store.stats(job.query.state.bestScore)){
+    const options=job.supportIndex.summary(job.query.state.bestScore),preview=previewRecord(job)
     if(!stats.bestCount&&preview)for(const ceId of supportCeIds(preview,catalogOf(job,preview))){
       const row=options.find(o=>o.id===ceId)
       if(row)row.preview=true;else options.push({id:ceId,score:preview.score,bestCount:0,otherCount:0,preview:true})
     }
     const row=id==null?null:options.find(o=>o.id===id)
-    return {supportCeId:id,supportCeOptions:options,matchingAllCount:id==null?stats.total:(row?.bestCount||0)+(row?.otherCount||0),matchingBestCount:id==null?stats.bestCount:row?.bestCount||0,matchingOtherCount:id==null?stats.otherCount:row?.otherCount||0}
+    const buckets=id==null?stats.scoreBuckets:job.supportIndex.buckets(id)
+    return {supportCeId:id,supportCeOptions:options,matchingAllCount:id==null?stats.total:(row?.bestCount||0)+(row?.otherCount||0),matchingBestCount:id==null?stats.bestCount:row?.bestCount||0,matchingOtherCount:id==null?stats.otherCount:row?.otherCount||0,
+      matchingScoreGroupCount:buckets.length,matchingScoreBuckets:buckets,matchingScoreBucketsSupportCeId:id}
   }
   function metadata(job,extra={}){
-    return {...job.store.stats(job.query.state.bestScore),...supportInfo(job),grandSearchScope:job.query.grandSearchScope,allComputed:job.allComputed,allCount:job.store.stats(job.query.state.bestScore).total,complete:job.query.state.complete,
+    const stats=job.store.stats(job.query.state.bestScore)
+    return {...stats,...supportInfo(job,undefined,stats),grandSearchScope:job.query.grandSearchScope,allComputed:job.allComputed,allCount:stats.total,complete:job.query.state.complete,
       maximumProven:job.query.state.maximumProven,...(job.allComputed?{recordScope:'all-fully-settled',allComputed:true}:{}),recoveries:job.query.state.recoveries||0,grouped:job.query.state.compact!==false,primary:job.opts.optimizeBy==='prefer'?'preferBond':'total',
       stopped:Boolean(job.cancelled&&job.finished&&!job.query.state.complete),stopping:Boolean(job.cancelled&&!job.finished),
       infeasible:Boolean(job.query.state.complete&&!Number.isFinite(job.query.state.bestScore)),
@@ -234,4 +237,3 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
   }
   return {start,page,variant,exportTeams,cancelVariant(id,request,reset=false){if(current?.id!==id)return;if(request==null||current.variantRun?.request===request)current.variantRun=null;if(reset)current.variantCursors=null},cancel(id){if(pending?.id===id)pending.cancelled=true;if(current?.id===id)current.cancelled=true},get current(){return current}}
 }
-

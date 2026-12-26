@@ -26,6 +26,7 @@ export function createSupportIndex(){
   return {
     add(record,catalog){for(const id of idsFor(record,catalog)){if(!byId.has(id))byId.set(id,{counts:new Map(),total:0,max:-Infinity});const row=byId.get(id);row.counts.set(record.score,(row.counts.get(record.score)||0)+1);row.total++;row.max=Math.max(row.max,record.score)}},
     counts(id){return new Map(byId.get(id)?.counts||[])},
+    buckets(id){return [...(byId.get(id)?.counts||[])].map(([score,count])=>({score,count})).sort((a,b)=>b.score-a.score)},
     summary(bestScore){return [...byId].map(([id,row])=>({id,score:row.max,bestCount:row.counts.get(bestScore)||0,otherCount:row.total-(row.counts.get(bestScore)||0)})).sort((a,b)=>b.score-a.score||a.id-b.id)},
   }
 }
