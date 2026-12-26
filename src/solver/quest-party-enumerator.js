@@ -1,7 +1,7 @@
 import {partyRowAllowed,partyRuleSatisfied,traitMatches,validatePartyConstraints} from '../quest-party-constraints.js'
 import {createScoreTeamGuidance} from './score-team-guidance.js'
 import {classBucketOf} from './common.js'
-import {createScoreEffects,availableEffectUpper,scoreUpperValue,optimizationSupportChoices,usefulScoreEquipment} from './score-team-effects.js'
+import {createScoreEffects,availableEffectUpper,availableEffectRateUpper,availableEffectFlatUpper,scoreUpperValue,optimizationSupportChoices,usefulScoreEquipment} from './score-team-effects.js'
 const blank=p=>({p,f:0,s:0,g:0,svt:0,art:'',ce:0,mlb:true,bond:0,reward:0})
 // General physical domain for count/trait/guest/Grand phase restrictions.
 // Required-seat propagation and inventory/COST reservations precede scoring.
@@ -147,44 +147,63 @@ export function* enumerateQuestPartyTeams(d,state){
      }
     }
    }
+   // These suffix counts are fixed for one equip pass. Recomputing them from
+   // fields.slice(j) at every branch was pure per-node overhead.
+   const remainingNonBond=new Uint8Array(fields.length+1),remainingHasFree=new Uint8Array(fields.length+1)
+   for(let j=fields.length-1;j>=0;j--){
+    remainingNonBond[j]=remainingNonBond[j+1]+(fields[j].field!=='bond'?1:0)
+    remainingHasFree[j]=remainingHasFree[j+1]||(fields[j].field==='reward'?1:0)
+   }
+   const hasDeferredPins=fields.some(f=>f.pin)||unbound.size>0
+   const pickedRows=picked.map(x=>rowIndex.get(x.r))
+   const usefulTypes=new Set()
+   for(const c of types)if(usefulScoreEquipment(c.effect,picked,d.base,row=>rowIndex.get(row.r)))usefulTypes.add(c)
    function* equipment(j,cost){
     if(state.guidanceOnly&&(++guidedNodes>128||guidedTeams>=8))return
     stats.nodes++;if(stats.nodes%tickEvery===0)yield {type:'tick'}
     if(d.costLimit!=null&&cost>d.costLimit){stats.budgetPruned++;return}
-    const needed=new Map(),normal=new Map()
-    for(const f of fields.slice(j))if(f.pin){needed.set(f.pin,(needed.get(f.pin)||0)+1);if(!f.free)normal.set(f.pin,(normal.get(f.pin)||0)+1)}
-    for(const id of unbound)if(!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===id)&&!normal.has(id)){normal.set(id,1);needed.set(id,(needed.get(id)||0)+1)}
-    if([...normal.values()].reduce((n,v)=>n+v,0)>fields.slice(j).filter(f=>f.field==='ce').length){reject();return}
-    let reserve=0
-    for(const [id,n] of needed){const available=types.filter(c=>c.id===id&&c.left);if(available.reduce((n,c)=>n+c.left,0)<n){reject();return}reserve+=(normal.get(id)||0)*Math.min(...available.map(c=>c.cost||0))}
-    if(d.costLimit!=null&&cost+reserve>d.costLimit){stats.budgetPruned++;return}
+    if(hasDeferredPins){
+     const needed=new Map(),normal=new Map()
+     for(const f of fields.slice(j))if(f.pin){needed.set(f.pin,(needed.get(f.pin)||0)+1);if(!f.free)normal.set(f.pin,(normal.get(f.pin)||0)+1)}
+     for(const id of unbound)if(!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===id)&&!normal.has(id)){normal.set(id,1);needed.set(id,(needed.get(id)||0)+1)}
+     if([...normal.values()].reduce((n,v)=>n+v,0)>fields.slice(j).filter(f=>f.field==='ce').length){reject();return}
+     let reserve=0
+     for(const [id,n] of needed){const available=types.filter(c=>c.id===id&&c.left);if(available.reduce((n,c)=>n+c.left,0)<n){reject();return}reserve+=(normal.get(id)||0)*Math.min(...available.map(c=>c.cost||0))}
+     if(d.costLimit!=null&&cost+reserve>d.costLimit){stats.budgetPruned++;return}
+    }
     if(state.collectSettled&&!friend&&j===fields.length&&upperEnabled&&d.safeOrdinaryUpper===true&&!nonOrdinary&&fixedEffects.every(e=>!e||e.ordinary)){yield* supportEquipment(cost);return}
     if(upperEnabled&&state.useBounds!==false&&Number.isFinite(state.bestScore)){
-     const remaining=fields.slice(j),free=remaining.some(f=>f.field==='reward'),n=remaining.filter(f=>f.field!=='bond').length
-     const accept=c=>free||d.costLimit==null||(c.cost||0)<=d.costLimit-cost
-     const flat=knownFlat+availableEffectUpper(types,n,c=>c.effect.flat,accept)+fixedFlat+supportFlat
-     const ceiling=picked.reduce((sum,{r,p},at)=>{
-      const i=rowIndex.get(r),rate=knownRates[at]+availableEffectUpper(types,n,c=>c.effect.rates[i],accept)+fixedRates[i]+supportRates[i]
-      return sum+recipientUpper(r,p,rate,flat,aura)
-     },0)
+     const free=remainingHasFree[j],n=remainingNonBond[j]
+     const maxCost=free||d.costLimit==null?null:d.costLimit-cost
+     const flat=knownFlat+availableEffectFlatUpper(types,n,maxCost)+fixedFlat+supportFlat
+     let ceiling=0
+     for(let at=0;at<picked.length;at++){
+      const i=pickedRows[at],rate=knownRates[at]+availableEffectRateUpper(types,n,i,maxCost)+fixedRates[i]+supportRates[i]
+      ceiling+=recipientUpper(picked[at].r,picked[at].p,rate,flat,aura)
+     }
      if(belowTarget(ceiling)){stats.scorePruned++;return}
     }
     if(j===fields.length){yield* supportEquipment(cost);return}
     const f=fields[j],s=slots[f.p-1],original=s[f.field],mlbField=f.field==='ce'?'mlb':f.field+'Mlb',originalMlb=s[mlbField]
     let proofPrevious=-1
-    if(proofSymmetry&&f.field==='ce'&&!f.pin)for(let k=j-1;k>=0;k--)if(fields[k].field==='ce'&&!fields[k].pin){proofPrevious=k;break}
+    // Ordinary party-wide CEs may be permuted between equal-purpose free
+    // reward seats without changing any score. Canonicalize those too; the
+    // old symmetry only ordered the normal CE slots and still enumerated
+    // every permutation of a multi-Grand reward loadout.
+    if(proofSymmetry&&!f.pin&&(f.field==='ce'||f.field==='reward'))
+     for(let k=j-1;k>=0;k--)if(fields[k].field===f.field&&!fields[k].pin){proofPrevious=k;break}
     function* empty(){if(!f.pin&&(proofPrevious<0||assignedTypes[proofPrevious]<0)){s[f.field]=0;s[mlbField]=true;assignedTypes[j]=-1;yield* equipment(j+1,cost)}}
     if(state.checkpointOnly)yield* empty()
     // Optional bond equipment cannot improve bond gain.
     for(const c of f.field==='bond'&&!f.pin?[]:rankedTypes)if(c.left&&(!f.pin||c.id===f.pin)&&(f.field!=='bond'||f.pin||Number(c.bondEquipOwner)===s.svt)){
-     if(!f.pin&&!usefulScoreEquipment(c.effect,picked,d.base,x=>rowIndex.get(x.r))&&
+     if(!f.pin&&!usefulTypes.has(c)&&
        !(f.field==='ce'&&unbound.has(c.id)&&![...boundPins.values()].includes(c.id)&&!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===c.id)))continue
      if(proofPrevious>=0&&typeIndex.get(c)<assignedTypes[proofPrevious])continue
      c.left--;s[f.field]=c.id;s[f.field==='ce'?'mlb':f.field+'Mlb']=c.accountMlb!==false
      assignedTypes[j]=typeIndex.get(c)
-     if(upperEnabled&&f.field!=='bond'){knownFlat+=c.effect.flat;nonOrdinary+=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]+=c.effect.rates[rowIndex.get(picked[at].r)]}
+     if(upperEnabled&&f.field!=='bond'){knownFlat+=c.effect.flat;nonOrdinary+=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]+=c.effect.rates[pickedRows[at]]}
      yield* equipment(j+1,cost+(f.free?0:c.cost||0));c.left++
-     if(upperEnabled&&f.field!=='bond'){knownFlat-=c.effect.flat;nonOrdinary-=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]-=c.effect.rates[rowIndex.get(picked[at].r)]}
+     if(upperEnabled&&f.field!=='bond'){knownFlat-=c.effect.flat;nonOrdinary-=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]-=c.effect.rates[pickedRows[at]]}
     }
     if(!state.checkpointOnly)yield* empty()
     s[f.field]=original;s[mlbField]=originalMlb

@@ -75,17 +75,70 @@ export function createScoreEffects(d){
 // At most n fields can apply effects. A physical copy is counted at most
 // left times; identity, pin and COST restrictions may be relaxed upwards.
 export function availableEffectUpper(types,n,value,accept=()=>true){
- const top=[]
  if(n<=0)return 0
- for(const c of types){
-  if(!c.left||!accept(c))continue
+ // Fixed-size descending top-n instead of splice on every candidate copy.
+ // This function is called several times per equipment branch in the
+ // special-rules enumerator, so avoiding the allocation/splice matters more
+ // than its tiny asymptotic size.
+ const top=new Float64Array(n)
+ let length=0
+ for(let ti=0;ti<types.length;ti++){
+  const c=types[ti]
+  const left=c.left
+  if(!(left>0)||!accept(c))continue
   const v=value(c)
-  for(let copy=0;copy<Math.min(n,c.left);copy++){
-   let i=0;while(i<top.length&&top[i]>=v)i++
-   if(i<n){top.splice(i,0,v);if(top.length>n)top.pop()}
+  const copies=left<n?left:n
+  for(let copy=0;copy<copies;copy++){
+   if(length<n){
+    let i=length++
+    while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}
+    top[i]=v
+   }else if(v>top[n-1]){
+    let i=n-1
+    while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}
+    top[i]=v
+   }else break
   }
  }
- return top.reduce((n,v)=>n+v,0)
+ let sum=0
+ for(let i=0;i<length;i++)sum+=top[i]
+ return sum
+}
+
+// Hot-path forms used by the rule-based enumerators. They avoid allocating
+// a closure for every recipient at every equipment branch.
+export function availableEffectRateUpper(types,n,index,accept=()=>true){
+ if(n<=0)return 0
+ const byCost=typeof accept==='number'
+ const top=new Float64Array(n);let length=0
+ for(let ti=0;ti<types.length;ti++){
+  const c=types[ti],left=c.left
+  if(!(left>0)||(byCost?(c.cost||0)>accept:accept&&!accept(c)))continue
+  const v=c.effect.rates[index],copies=left<n?left:n
+  for(let copy=0;copy<copies;copy++){
+   if(length<n){let i=length++;while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}top[i]=v}
+   else if(v>top[n-1]){let i=n-1;while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}top[i]=v}
+   else break
+  }
+ }
+ let sum=0;for(let i=0;i<length;i++)sum+=top[i];return sum
+}
+
+export function availableEffectFlatUpper(types,n,accept=()=>true){
+ if(n<=0)return 0
+ const byCost=typeof accept==='number'
+ const top=new Float64Array(n);let length=0
+ for(let ti=0;ti<types.length;ti++){
+  const c=types[ti],left=c.left
+  if(!(left>0)||(byCost?(c.cost||0)>accept:accept&&!accept(c)))continue
+  const v=c.effect.flat,copies=left<n?left:n
+  for(let copy=0;copy<copies;copy++){
+   if(length<n){let i=length++;while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}top[i]=v}
+   else if(v>top[n-1]){let i=n-1;while(i>0&&top[i-1]<v){top[i]=top[i-1];i--}top[i]=v}
+   else break
+  }
+ }
+ let sum=0;for(let i=0;i<length;i++)sum+=top[i];return sum
 }
 
 // A support has at most two effect-bearing fields. During objective proof,
