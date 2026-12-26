@@ -648,11 +648,31 @@ function campaignEvent(overrides = {}) {
 {
   const catalog = JSON.parse(readFileSync(new URL('../data/bond-bonuses.json', import.meta.url), 'utf8'))
   const liveGrand = liveBondBonusCatalog(catalog, GRAND_QUEST, NOW)
-  assert.equal(liveGrand.extraPassives.length, 0)
+  assert.ok(liveGrand.extraPassives.length > 0)
+  assert.ok(liveGrand.extraPassives.every((rec) => rec.eventId === 0))
   const liveEvent = liveBondBonusCatalog(catalog, EVENT_QUEST, NOW)
   assert.ok(liveEvent.extraPassives.length > 0)
   assert.ok(liveEvent.extraPassives.length < catalog.extraPassives.length)
-  assert.ok(liveEvent.extraPassives.every((rec) => rec.eventId === 80576))
+  assert.ok(liveEvent.extraPassives.some((rec) => rec.eventId === 80576))
+  assert.ok(liveEvent.extraPassives.every((rec) => rec.eventId === 80576 || rec.eventId === 0))
+}
+
+{
+  // Mash's 星見の旅路 is stored once per story milestone. Each record is the
+  // same permanent 20% party bond passive; once any prerequisite is met it
+  // must apply as ONE 20% buff, not 80%, and must not require an event match.
+  const mashPassives = extractExtraPassives({
+    id: 800100,
+    extraPassive: [962095, 962096, 962097, 970871].map((id) =>
+      extraSkill({ id, name: '星見の旅路', eventId: 0, startedAt: 1542963600, endedAt: 1893423600,
+        rateCount: 200, target: 'ptFull', applySupportSvt: 0, condQuestId: 3000124 })),
+  })
+  assert.equal(mashPassives.length, 4)
+  const mashQuest = { id: 4000806, eventId: 80593 }
+  for (const rec of mashPassives) assert.equal(extraPassiveApplies(rec, mashQuest, 1798292839), true)
+  const bonus = getEffectiveBondBonus({ servantId: 800100, extraPassives: mashPassives, quest: mashQuest, now: 1798292839 })
+  assert.equal(bonus.party, 0.2)
+  assert.equal(bonus.sources.length, 1)
 }
 
 {

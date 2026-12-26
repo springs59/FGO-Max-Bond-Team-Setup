@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {recommendTeam,createScoreTeamSearch} from '../recommend.js'
 import {expandScoreTeamFamily} from './score-team-equivalence.js'
 import {literalScoreTeams,physicalTeamKey} from './score-team-oracle-fixture.js'
-import {availableEffectUpper,createScoreEffects} from './score-team-effects.js'
+import {availableEffectUpper,availableEffectRateUpper,availableEffectFlatUpper,createScoreEffects} from './score-team-effects.js'
 import {SEARCH_MODEL} from './ai-model.js'
 import {selectQueryModel} from './query-models.js'
 
@@ -71,6 +71,12 @@ for(const grandPosition of [0,1,2,4])for(const support of [false,true]){
 teams+=check({...base,servants:[svt(1)],ces:[card(101,800,100)],base:100,costLimit:1,grandPosition:1,slotPins:[2,3,4,5,6].map(position=>({position,empty:true}))});cases++
 assert.equal(availableEffectUpper([{left:1,v:10},{left:3,v:2}],3,c=>c.v),14)
 assert.equal(availableEffectUpper([{left:0,v:100},{left:2,v:2}],3,c=>c.v),4)
+const ceilingTypes=[{left:1,cost:5,effect:{rates:[10,3],flat:4}},{left:3,cost:1,effect:{rates:[2,8],flat:1}}]
+assert.equal(availableEffectRateUpper(ceilingTypes,2,0),12)
+assert.equal(availableEffectRateUpper(ceilingTypes,2,0,1),4)
+assert.equal(availableEffectFlatUpper(ceilingTypes,2),5)
+assert.equal(availableEffectFlatUpper(ceilingTypes,2,1),2)
+assert.equal(availableEffectFlatUpper(ceilingTypes,2,c=>c.cost<=1),2)
 function collect(opts,audit={}){
  const q=createScoreTeamSearch({...opts,scoreTeamAudit:audit}),keys=new Set();let best=-Infinity
  assert.ok(q.ok,q.error)

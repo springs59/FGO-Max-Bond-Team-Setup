@@ -24,11 +24,17 @@ export function renderPlanGroups(rec, describe) {
   if (!group) return ''
   const local = group.indices.indexOf(chosen), page = Math.floor(Math.max(0, local) / 20)
   const shown = group.indices.slice(page * 20, page * 20 + 20)
+  const variants = `<div class="plan-tabs plan-variants" role="tablist" aria-label="同羁绊配队">${shown.map(i =>
+    `<span class="plan-variant"><button type="button" role="tab" aria-selected="${i === chosen}" data-rec-plan="${i}">配队 ${group.indices.indexOf(i) + 1} · COST ${rec.plans[i].costUsed || 0}</button><button type="button" data-compare-plan="${i}" aria-label="将配队 ${group.indices.indexOf(i)+1} 加入对比">加入对比</button></span>`).join('')}</div>
+    ${group.indices.length > 20 ? `<div class="rec-pager-nav"><button data-rec-plan="${group.indices[Math.max(0, page * 20 - 20)]}" ${page === 0 ? 'disabled' : ''}>上一页配队</button><span>${page + 1} / ${Math.ceil(group.indices.length / 20)}</span><button data-rec-plan="${group.indices[Math.min(group.indices.length - 1, page * 20 + 20)]}" ${(page + 1) * 20 >= group.indices.length ? 'disabled' : ''}>下一页配队</button></div>` : ''}`
+  // Fold all same-total plans under one closed header so equal-score crowds
+  // do not flood the page; expanding still exposes every plan and compare action.
+  const folded = group.indices.length > 1
+    ? `<details class="same-score-fold"><summary>同分 ${group.total} · ${group.indices.length} 个方案组（展开查看）</summary>${variants}</details>`
+    : variants
   return `<div class="bond-plan-groups"><h2>推荐队伍</h2><div class="plan-tabs" role="tablist" aria-label="按总羁绊分组">${groups.map(g =>
     `<button type="button" role="tab" aria-selected="${g === group}" data-rec-plan="${g.indices[0]}">${g.total} 羁绊 · ${g.indices.length} 队</button>`).join('')}</div>
-    <div class="plan-tabs plan-variants" role="tablist" aria-label="同羁绊配队">${shown.map(i =>
-      `<span class="plan-variant"><button type="button" role="tab" aria-selected="${i === chosen}" data-rec-plan="${i}">配队 ${group.indices.indexOf(i) + 1} · COST ${rec.plans[i].costUsed || 0}</button><button type="button" data-compare-plan="${i}" aria-label="将配队 ${group.indices.indexOf(i)+1} 加入对比">加入对比</button></span>`).join('')}</div>
-    ${group.indices.length > 20 ? `<div class="rec-pager-nav"><button data-rec-plan="${group.indices[Math.max(0, page * 20 - 20)]}" ${page === 0 ? 'disabled' : ''}>上一页配队</button><span>${page + 1} / ${Math.ceil(group.indices.length / 20)}</span><button data-rec-plan="${group.indices[Math.min(group.indices.length - 1, page * 20 + 20)]}" ${(page + 1) * 20 >= group.indices.length ? 'disabled' : ''}>下一页配队</button></div>` : ''}
+    ${folded}
     ${describe(rec.plans[chosen] || rec.plans[group.indices[0]])}
     <div class="rec-pager-nav"><button type="button" data-rec-step="-1" ${chosen<=0?'disabled':''}>上一套</button><span class="rec-now-idx">${chosen+1} / ${rec.plans.length}</span><button type="button" data-rec-step="1" ${chosen>=rec.plans.length-1?'disabled':''}>下一套</button></div>
     <button type="button" data-compare-plan="${chosen}">将此推荐队伍加入对比</button><button type="button" data-workspace="compare">打开队伍对比</button></div>`

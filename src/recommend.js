@@ -323,6 +323,26 @@ export function formUnlocked(form, rec, mode = 'free') {
   return true
 }
 
+// The account's currently selected battle sprite is the form that actually
+// carries ascension trait/attribute/cost differences. `dispLimitCount` is the
+// battle-stage selector (1..3, 4→stage3, 11+ costumeId); when it is 0 the game
+// derives the stage from max ascension (0→1, 1–2→2, 3–4→3). imageLimitCount is
+// only a last-resort equivalent display preference (card art). Never let this
+// preference change which form earns the best bond total.
+export function accountDisplayForm(svt, rec) {
+  if (!rec) return null
+  const disp = Number(rec.dispLimitCount) || 0
+  const asc = Number(rec.maxAscension) || 0
+  let value = disp || (asc <= 0 ? 1 : asc <= 2 ? 2 : 3)
+  if (disp === 0 && rec.maxAscension == null) value = Number(rec.imageLimitCount) || 0
+  if (value === 4) value = 3
+  if (!value) return null
+  const forms = servantBondForms(svt)
+  return value > 10
+    ? forms.find((form) => Number(form.costumeId) === value) || null
+    : forms.find((form) => form.key === `a${value}`) || null
+}
+
 function traitsOf(item) {
   if (!item) return []
   if (Array.isArray(item.traitIds)) return item.traitIds
@@ -386,7 +406,12 @@ function expandFormRows(svts, filter, spriteMode = 'bond_first', account = null,
       continue
     }
     const seen = new Set()
-    for (const form of servantBondForms(svt)) {
+    const preferred = mode === 'account' ? accountDisplayForm(svt, rec) : null
+    const allForms = servantBondForms(svt)
+    const orderedForms = preferred
+      ? [preferred, ...allForms.filter((form) => form.key !== preferred.key)]
+      : allForms
+    for (const form of orderedForms) {
       if (!preserveForms && svt.solverFactorForms && !svt.solverFactorForms.includes(form.key)) continue
       if (!formUnlocked(form, rec, mode)) continue
       if (!matchRosterForm(svt, form, filter)) continue
@@ -428,10 +453,14 @@ function formForAnchor(svt, ce, filter, spriteMode = 'bond_first', rec = null, m
   const usable = forms.filter((form) => matchRosterForm(svt, form, filter))
   if (!usable.length) return { key: 'default', name: '默认灵基', traitIds: svt.traitIds || [] }
   if (spriteMode === 'strict_order') return pickSpriteForm(usable, 'strict_order')
-  if (!ce) return pickSpriteForm(usable, 'bond_first')
-  let best = usable[0]
+  const preferred = mode === 'account' ? accountDisplayForm(svt, rec) : null
+  const ordered = preferred && usable.some((form) => form.key === preferred.key)
+    ? [preferred, ...usable.filter((form) => form.key !== preferred.key)]
+    : usable
+  if (!ce) return pickSpriteForm(ordered, 'bond_first')
+  let best = ordered[0]
   let bestScore = formScore(best, [ce])
-  for (const form of usable.slice(1)) {
+  for (const form of ordered.slice(1)) {
     const score = formScore(form, [ce])
     if (score.rate > bestScore.rate || (score.rate === bestScore.rate && score.hits > bestScore.hits)) {
       best = form
@@ -1300,6 +1329,7 @@ export function servantBondForms(svt) {
       rarity: form.rarity != null ? form.rarity : svt.rarity,
       cost: form.cost != null ? form.cost : svtCostOf(svt),
       attribute: form.attribute || svt.attribute,
+      costumeId: form.costumeId,
     })
   }
   for (const item of [
@@ -1318,6 +1348,22 @@ export function servantBondForms(svt) {
     })
   }
   return forms
+}
+
+// User-facing explanation groups: forms/costumes with the same recipient
+// trait profile, rarity, attribute and COST are bonus-equivalent and can be
+// swapped freely; other groups remain distinct options the solver compares.
+export function servantFormGroups(svt) {
+  if (!Array.isArray(svt?.forms) || !svt.forms.length) return []
+  const groups = new Map()
+  for (const form of servantBondForms(svt)) {
+    if (form.key === 'default') continue
+    const signature = JSON.stringify([form.rarity, form.cost, form.attribute || '',
+      (form.traitIds || []).slice().sort((a, b) => a - b)])
+    if (!groups.has(signature)) groups.set(signature, [])
+    groups.get(signature).push(form)
+  }
+  return [...groups.values()]
 }
 
 export function bestBondForm(svt, ces) {
@@ -3653,4 +3699,3 @@ export function createScoreTeamSearch(opts={}) {
         allScoreTeamsComplete:state.complete,maximumProven:state.maximumProven,primaryScore:state.bestScore}}
     }}
 }
-

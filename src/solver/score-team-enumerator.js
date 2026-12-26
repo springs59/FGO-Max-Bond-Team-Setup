@@ -1,7 +1,7 @@
 import {pickCeSkill} from '../atlas.js'
 import {compileScoreEquivalence} from './score-team-equivalence.js'
 import {createScoreTeamGuidance} from './score-team-guidance.js'
-import {createScoreEffects,availableEffectUpper,optimizationSupportChoices,exactPartyEffect,usefulScoreEquipment} from './score-team-effects.js'
+import {createScoreEffects,availableEffectRateUpper,availableEffectFlatUpper,optimizationSupportChoices,exactPartyEffect,usefulScoreEquipment} from './score-team-effects.js'
 
 // These bounds relax availability and identity constraints upwards. A bound
 // may admit impossible teams; it must never exclude a reachable equal score.
@@ -219,9 +219,9 @@ export function* enumerateScoreTeams(d,state) {
           // for that field even when no normal-equipment budget is left.
           const free=remaining.some(f=>f.field==='reward')
           const accept=c=>free||d.costLimit==null||(c.cost||0)<=d.costLimit-cost
-          const flat=knownFlat+availableEffectUpper(types,left,c=>c.effect.flat,accept)+(supportPosition?supportFlatMax:0)
+          const flat=knownFlat+availableEffectFlatUpper(types,left,accept)+(supportPosition?supportFlatMax:0)
           return picked.reduce((n,{r,i,p},at)=>{
-            const rate=knownRates[at]+availableEffectUpper(types,left,c=>c.effect.rates[i],accept)+(supportPosition?maxSupport[i]:0)
+            const rate=knownRates[at]+availableEffectRateUpper(types,left,i,accept)+(supportPosition?maxSupport[i]:0)
             return n+reward(r,i,p,supportPosition,rate,flat,aura)
           },0)
         }
@@ -358,4 +358,3 @@ export function* enumerateScoreTeams(d,state) {
     yield* members(0,0)
   }
 }
-

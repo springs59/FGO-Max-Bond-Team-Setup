@@ -1,7 +1,7 @@
 import {partyRowAllowed,partyRuleSatisfied,traitMatches,validatePartyConstraints} from '../quest-party-constraints.js'
 import {createScoreTeamGuidance} from './score-team-guidance.js'
 import {classBucketOf} from './common.js'
-import {createScoreEffects,availableEffectUpper,scoreUpperValue,optimizationSupportChoices,usefulScoreEquipment} from './score-team-effects.js'
+import {createScoreEffects,availableEffectUpper,availableEffectRateUpper,availableEffectFlatUpper,scoreUpperValue,optimizationSupportChoices,usefulScoreEquipment} from './score-team-effects.js'
 const blank=p=>({p,f:0,s:0,g:0,svt:0,art:'',ce:0,mlb:true,bond:0,reward:0})
 // General physical domain for count/trait/guest/Grand phase restrictions.
 // Required-seat propagation and inventory/COST reservations precede scoring.
@@ -39,7 +39,7 @@ export function* enumerateQuestPartyTeams(d,state){
  const supportPool=upperEnabled&&state.phase==='optimizing'?optimizationSupportChoices(d.supportCes,effects,
   [d.lockSupportCeId,...d.supportPins.flatMap(p=>[p.ceId,p.ceRewardId])]):d.supportCes
  for(const external of d.externalLayoutFactory()){
-  const friend=external.find(s=>s.friend),positions=[1,2,3,4,5,6].filter(p=>!external.some(s=>s.position===p))
+ const friend=external.find(s=>s.friend),positions=[1,2,3,4,5,6].filter(p=>!external.some(s=>s.position===p))
   const min=Math.max(rules.ownMin,rules.totalMin-external.length,normalCount,required.size),max=Math.min(rules.ownMax,rules.totalMax-external.length,positions.length)
   if(min>max){reject();continue}
   const slots=Array.from({length:6},(_,i)=>blank(i+1)),picked=[],used=new Set()
@@ -147,44 +147,168 @@ export function* enumerateQuestPartyTeams(d,state){
      }
     }
    }
+   // These suffix counts are fixed for one equip pass. Recomputing them from
+   // fields.slice(j) at every branch was pure per-node overhead.
+   const remainingNonBond=new Uint8Array(fields.length+1),remainingHasFree=new Uint8Array(fields.length+1)
+   for(let j=fields.length-1;j>=0;j--){
+    remainingNonBond[j]=remainingNonBond[j+1]+(fields[j].field!=='bond'?1:0)
+    remainingHasFree[j]=remainingHasFree[j+1]||(fields[j].field==='reward'?1:0)
+   }
+   const hasDeferredPins=fields.some(f=>f.pin)||unbound.size>0
+   const pickedRows=picked.map(x=>rowIndex.get(x.r))
+   const usefulTypes=new Set()
+   for(const c of types)if(usefulScoreEquipment(c.effect,picked,d.base,row=>rowIndex.get(row.r)))usefulTypes.add(c)
+   // Fast objective-only path for the common all-ordinary, no-cost, no-pin
+   // special-rules domain. With no COST limit the ordinary equipment score is
+   // a linear function of the summed CE effect vector, so the best loadout is
+   // simply the top (normal+reward) copies by that vector's marginal value.
+   // We yield that witness first; if its exact score reaches the linear
+   // maximum, the recursive equipment search for this team is already proven
+   // optimal. This is valid only in the optimizing phase with no tie archive.
+   if(upperEnabled&&state.useBounds!==false&&state.phase==='optimizing'&&!state.guidanceOnly&&!state.checkpointOnly&&
+     (!state.collectSettled||d.safeOrdinaryUpper!==true)&&
+     !friend&&d.costLimit==null&&!hasDeferredPins&&fields.every(f=>!f.pin)&&
+     types.every(c=>c.effect.ordinary)&&fixedEffects.every(e=>!e||e.ordinary)&&Number.isFinite(state.bestScore)){
+    const rateCoef=new Float64Array(picked.length),flatCoef=new Float64Array(picked.length)
+    let constant=0
+    for(let at=0;at<picked.length;at++){
+     const x=picked[at],r=x.r,i=pickedRows[at]
+     const baseRate=knownRates[at]+fixedRates[i]+supportRates[i],baseFlat=knownFlat+fixedFlat+supportFlat
+     const atZero=recipientUpper(r,x.p,baseRate,baseFlat,aura)
+     // scoreUpperValue contains floor(k*second/1000); a +1-rate finite
+     // difference is a rounded staircase slope and overestimates after
+     // multiplication. A +1000 step cancels the denominator exactly and
+     // yields k*tmul, so work in the exact rational continuous form and
+     // floor the summed upper afterwards.
+     const step=recipientUpper(r,x.p,baseRate+1000,baseFlat,aura)-atZero
+     const flatStep=recipientUpper(r,x.p,baseRate,baseFlat+1,aura)-atZero
+     rateCoef[at]=step/1000
+     flatCoef[at]=flatStep
+     const second=1000+baseRate+(r.upperSelf??r.self??0)+aura-(r.ownAura||0)
+     constant+=step*second/1000+baseFlat*flatStep
+    }
+    const ranked=[]
+    for(const c of types){
+     if(!c.left||!usefulTypes.has(c))continue
+     let value=0
+     for(let at=0;at<picked.length;at++)value+=rateCoef[at]*c.effect.rates[pickedRows[at]]+flatCoef[at]*c.effect.flat
+     if(value>0)for(let copy=0;copy<c.left;copy++)ranked.push({c,value})
+    }
+    ranked.sort((a,b)=>b.value-a.value)
+    const slotCount=remainingNonBond[0]
+    let chosen=ranked.slice(0,slotCount)
+    const continuous=chosen.reduce((n,x)=>n+x.value,constant)
+    const maximum=Math.floor(continuous+1e-6)
+    if(maximum<=state.bestScore){stats.scorePruned++;return}
+    let tieProof=null
+    if(slotCount&&slotCount<ranked.length){
+     const boundary=ranked[slotCount-1].value
+     let start=slotCount-1,end=slotCount
+     while(start>0&&Math.abs(ranked[start-1].value-boundary)<=1e-9)start--
+     while(end<ranked.length&&Math.abs(ranked[end].value-boundary)<=1e-9)end++
+     const pick=slotCount-start,total=end-start
+     if(pick<total){
+      let combinations=1
+      for(let i=1;i<=pick;i++)combinations=combinations*(total-pick+i)/i
+      if(combinations<=64){
+       const fixed=ranked.slice(0,start)
+       const evaluate=list=>{
+        const rates=new Float64Array(picked.length);let flat=0
+        for(const {c} of list){flat+=c.effect.flat;for(let k=0;k<picked.length;k++)rates[k]+=c.effect.rates[pickedRows[k]]}
+        let score=0
+        for(let at=0;at<picked.length;at++){
+         const row=pickedRows[at]
+         score+=recipientUpper(picked[at].r,picked[at].p,knownRates[at]+fixedRates[row]+supportRates[row]+rates[at],knownFlat+fixedFlat+supportFlat+flat,aura)
+        }
+        return score
+       }
+       let bestScore=-Infinity,bestList=null
+       const choose=(at,left,acc)=>{
+        if(left===0){const list=fixed.concat(acc);const score=evaluate(list);if(score>bestScore){bestScore=score;bestList=list}return}
+        for(let i=at;i<=end-left;i++){acc.push(ranked[i]);choose(i+1,left-1,acc);acc.pop()}
+       }
+       choose(start,pick,[])
+       if(bestList){chosen=bestList;tieProof={firstLowerValue:ranked[end]?.value??null}}
+      }
+     }
+    }
+    const originals=fields.map(f=>{const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';return [s[f.field],s[mlb]]})
+    let at=0,cost=picked.reduce((n,x)=>n+x.r.cost,0)
+    const assignable=[...fields.filter(f=>f.field==='ce'),...fields.filter(f=>f.field==='reward')]
+    for(const f of assignable){
+     const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb'
+     if(at<chosen.length){
+      const c=chosen[at++].c;s[f.field]=c.id;s[mlb]=c.accountMlb!==false
+      knownFlat+=c.effect.flat
+      for(let k=0;k<picked.length;k++)knownRates[k]+=c.effect.rates[pickedRows[k]]
+      if(f.field==='ce')cost+=c.cost||0
+     }else{s[f.field]=0;s[mlb]=true}
+    }
+    for(const f of fields)if(f.field==='bond'){slots[f.p-1].bond=0;slots[f.p-1].bondMlb=true}
+    yield* supportEquipment(cost)
+    for(let k=0;k<chosen.length;k++){const c=chosen[k].c;knownFlat-=c.effect.flat;for(let at2=0;at2<picked.length;at2++)knownRates[at2]-=c.effect.rates[pickedRows[at2]]}
+    for(let k=0;k<fields.length;k++){const f=fields[k],s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';s[f.field]=originals[k][0];s[mlb]=originals[k][1]}
+    if(state.bestScore>=maximum)return
+    if(tieProof?.firstLowerValue!=null){
+     const alternativeMaximum=Math.floor(continuous-ranked[slotCount-1].value+tieProof.firstLowerValue+1e-6)
+     if(state.bestScore>=alternativeMaximum)return
+    }
+    // If the chosen multiset is strictly ahead of the next item at the slot
+    // cutoff, every other multiset's continuous upper is at most continuous -
+    // lastChosen + firstExcluded. A floor below the incumbent proves the
+    // incumbent beats every alternative loadout for this team.
+    const next=ranked[slotCount]
+    if(chosen.length&&next&&next.value<chosen[chosen.length-1].value-1e-9){
+     const alternativeMaximum=Math.floor(continuous-chosen[chosen.length-1].value+next.value+1e-6)
+     if(state.bestScore>=alternativeMaximum)return
+    }
+   }
    function* equipment(j,cost){
     if(state.guidanceOnly&&(++guidedNodes>128||guidedTeams>=8))return
     stats.nodes++;if(stats.nodes%tickEvery===0)yield {type:'tick'}
     if(d.costLimit!=null&&cost>d.costLimit){stats.budgetPruned++;return}
-    const needed=new Map(),normal=new Map()
-    for(const f of fields.slice(j))if(f.pin){needed.set(f.pin,(needed.get(f.pin)||0)+1);if(!f.free)normal.set(f.pin,(normal.get(f.pin)||0)+1)}
-    for(const id of unbound)if(!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===id)&&!normal.has(id)){normal.set(id,1);needed.set(id,(needed.get(id)||0)+1)}
-    if([...normal.values()].reduce((n,v)=>n+v,0)>fields.slice(j).filter(f=>f.field==='ce').length){reject();return}
-    let reserve=0
-    for(const [id,n] of needed){const available=types.filter(c=>c.id===id&&c.left);if(available.reduce((n,c)=>n+c.left,0)<n){reject();return}reserve+=(normal.get(id)||0)*Math.min(...available.map(c=>c.cost||0))}
-    if(d.costLimit!=null&&cost+reserve>d.costLimit){stats.budgetPruned++;return}
+    if(hasDeferredPins){
+     const needed=new Map(),normal=new Map()
+     for(const f of fields.slice(j))if(f.pin){needed.set(f.pin,(needed.get(f.pin)||0)+1);if(!f.free)normal.set(f.pin,(normal.get(f.pin)||0)+1)}
+     for(const id of unbound)if(!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===id)&&!normal.has(id)){normal.set(id,1);needed.set(id,(needed.get(id)||0)+1)}
+     if([...normal.values()].reduce((n,v)=>n+v,0)>fields.slice(j).filter(f=>f.field==='ce').length){reject();return}
+     let reserve=0
+     for(const [id,n] of needed){const available=types.filter(c=>c.id===id&&c.left);if(available.reduce((n,c)=>n+c.left,0)<n){reject();return}reserve+=(normal.get(id)||0)*Math.min(...available.map(c=>c.cost||0))}
+     if(d.costLimit!=null&&cost+reserve>d.costLimit){stats.budgetPruned++;return}
+    }
     if(state.collectSettled&&!friend&&j===fields.length&&upperEnabled&&d.safeOrdinaryUpper===true&&!nonOrdinary&&fixedEffects.every(e=>!e||e.ordinary)){yield* supportEquipment(cost);return}
     if(upperEnabled&&state.useBounds!==false&&Number.isFinite(state.bestScore)){
-     const remaining=fields.slice(j),free=remaining.some(f=>f.field==='reward'),n=remaining.filter(f=>f.field!=='bond').length
-     const accept=c=>free||d.costLimit==null||(c.cost||0)<=d.costLimit-cost
-     const flat=knownFlat+availableEffectUpper(types,n,c=>c.effect.flat,accept)+fixedFlat+supportFlat
-     const ceiling=picked.reduce((sum,{r,p},at)=>{
-      const i=rowIndex.get(r),rate=knownRates[at]+availableEffectUpper(types,n,c=>c.effect.rates[i],accept)+fixedRates[i]+supportRates[i]
-      return sum+recipientUpper(r,p,rate,flat,aura)
-     },0)
+     const free=remainingHasFree[j],n=remainingNonBond[j]
+     const maxCost=free||d.costLimit==null?null:d.costLimit-cost
+     const flat=knownFlat+availableEffectFlatUpper(types,n,maxCost)+fixedFlat+supportFlat
+     let ceiling=0
+     for(let at=0;at<picked.length;at++){
+      const i=pickedRows[at],rate=knownRates[at]+availableEffectRateUpper(types,n,i,maxCost)+fixedRates[i]+supportRates[i]
+      ceiling+=recipientUpper(picked[at].r,picked[at].p,rate,flat,aura)
+     }
      if(belowTarget(ceiling)){stats.scorePruned++;return}
     }
     if(j===fields.length){yield* supportEquipment(cost);return}
     const f=fields[j],s=slots[f.p-1],original=s[f.field],mlbField=f.field==='ce'?'mlb':f.field+'Mlb',originalMlb=s[mlbField]
     let proofPrevious=-1
-    if(proofSymmetry&&f.field==='ce'&&!f.pin)for(let k=j-1;k>=0;k--)if(fields[k].field==='ce'&&!fields[k].pin){proofPrevious=k;break}
+    // Ordinary party-wide CEs may be permuted between equal-purpose free
+    // reward seats without changing any score. Canonicalize those too; the
+    // old symmetry only ordered the normal CE slots and still enumerated
+    // every permutation of a multi-Grand reward loadout.
+    if(proofSymmetry&&!f.pin&&(f.field==='ce'||f.field==='reward'))
+     for(let k=j-1;k>=0;k--)if(fields[k].field===f.field&&!fields[k].pin){proofPrevious=k;break}
     function* empty(){if(!f.pin&&(proofPrevious<0||assignedTypes[proofPrevious]<0)){s[f.field]=0;s[mlbField]=true;assignedTypes[j]=-1;yield* equipment(j+1,cost)}}
     if(state.checkpointOnly)yield* empty()
     // Optional bond equipment cannot improve bond gain.
     for(const c of f.field==='bond'&&!f.pin?[]:rankedTypes)if(c.left&&(!f.pin||c.id===f.pin)&&(f.field!=='bond'||f.pin||Number(c.bondEquipOwner)===s.svt)){
-     if(!f.pin&&!usefulScoreEquipment(c.effect,picked,d.base,x=>rowIndex.get(x.r))&&
+     if(!f.pin&&!usefulTypes.has(c)&&
        !(f.field==='ce'&&unbound.has(c.id)&&![...boundPins.values()].includes(c.id)&&!fields.slice(0,j).some(f=>f.field==='ce'&&slots[f.p-1].ce===c.id)))continue
      if(proofPrevious>=0&&typeIndex.get(c)<assignedTypes[proofPrevious])continue
      c.left--;s[f.field]=c.id;s[f.field==='ce'?'mlb':f.field+'Mlb']=c.accountMlb!==false
      assignedTypes[j]=typeIndex.get(c)
-     if(upperEnabled&&f.field!=='bond'){knownFlat+=c.effect.flat;nonOrdinary+=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]+=c.effect.rates[rowIndex.get(picked[at].r)]}
+     if(upperEnabled&&f.field!=='bond'){knownFlat+=c.effect.flat;nonOrdinary+=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]+=c.effect.rates[pickedRows[at]]}
      yield* equipment(j+1,cost+(f.free?0:c.cost||0));c.left++
-     if(upperEnabled&&f.field!=='bond'){knownFlat-=c.effect.flat;nonOrdinary-=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]-=c.effect.rates[rowIndex.get(picked[at].r)]}
+     if(upperEnabled&&f.field!=='bond'){knownFlat-=c.effect.flat;nonOrdinary-=Number(!c.effect.ordinary);for(let at=0;at<picked.length;at++)knownRates[at]-=c.effect.rates[pickedRows[at]]}
     }
     if(!state.checkpointOnly)yield* empty()
     s[f.field]=original;s[mlbField]=originalMlb

@@ -8,6 +8,7 @@ import { baseDataVersionOf } from './index-fingerprints.mjs'
 import { buildQuestBrowserIndex } from './build-quest-browser-index.mjs'
 import { loadPermanentQuestSources } from './quest-access-source.mjs'
 import { enrichQuestBond } from './enrich-quest-bond.mjs'
+import { loadNonEventQuestTypes, loadSpecialWarQuests } from './quest-type-discovery.mjs'
 import {
   mergeAliasBook,
   parseMooncellAliases,
@@ -122,10 +123,13 @@ const equips = requireCnExport(await pull(`/export/${REGION}/nice_equip.json`))
 const ces = slimCes(equips)
 const bondCes = ces.filter(ceHasBondGain)
 
-const free = await pull(`/basic/${REGION}/quest/phase/search?type=free`)
+// Read Atlas' NiceQuestType enum and fetch every non-event type. A newly
+// added type is included automatically; event quests still come from their
+// live/permanent event windows below.
+const questTypeRows = await loadNonEventQuestTypes(pull, REGION)
 const dailyQuery = new URLSearchParams({ spotName: '每日任务' })
 const daily = await pull(`/basic/${REGION}/quest/phase/search?${dailyQuery}`)
-if (!(free || []).length && !(daily || []).length) throw new Error('no quests')
+if (!questTypeRows.rows.length && !(daily || []).length) throw new Error('no quests')
 
 async function pullLimitedEventQuests(eventsNice) {
   const rows = liveLimitedEventWars(eventsNice)
@@ -182,6 +186,10 @@ try {
     const wars = requireCnExport(await pull(`/export/${REGION}/basic_war.json`))
     const permanent = await loadPermanentQuestSources({ pull, events: niceEvents, wars, region: REGION })
     eventQuestRaw.push(...permanent.rows)
+    // Non-event, non-main `war` records include strengthen/interlude and
+    // future special war families. Discover them from metadata, not names.
+    const specialWars = await loadSpecialWarQuests(pull, REGION, wars)
+    eventQuestRaw.push(...specialWars.rows)
     questAccessSources = { wars, events: niceEvents, ...permanent }
   } catch (err) {
     throw new Error(`event quests snapshot failed: ${err.message}`)
@@ -205,7 +213,7 @@ try {
   throw new Error(`snapshot 保留上一版：${err.message}`)
 }
 
-const rawQuests = [...(free || []), ...(daily || []), ...eventQuestRaw]
+const rawQuests = [...questTypeRows.rows, ...(daily || []), ...eventQuestRaw]
 const enrichedQuests = await enrichQuestBond(rawQuests, async (id, phase) => {
   // Raw phase friendshipExp is the authoritative source. Basic phase search
   // incorrectly maps playerExp to bond, and nice details can 404 for old dailies.
@@ -285,5 +293,5 @@ for (const name of ['enemies.json', 'skills.json', 'noble-phantasms.json']) {
 }
 
 console.log(
-  `snapshot ${servants.length} servants, ${ces.length} ces (${bondCes.length} bond), ${withGrand.length} quests, jp ${jpServants.length}, jp-extra ${jpExtraServants.length}, living ${analysis.livingHuman}, traits ${traits.length}, extraPassives ${bondBonuses.extraPassives.length}, questFriendships ${bondBonuses.questFriendships.length}, events ${events.length}`,
+  `snapshot ${servants.length} servants, ${ces.length} ces (${bondCes.length} bond), ${withGrand.length} quests (quest types: ${questTypeRows.types.join('/')}), jp ${jpServants.length}, jp-extra ${jpExtraServants.length}, living ${analysis.livingHuman}, traits ${traits.length}, extraPassives ${bondBonuses.extraPassives.length}, questFriendships ${bondBonuses.questFriendships.length}, events ${events.length}`,
 )

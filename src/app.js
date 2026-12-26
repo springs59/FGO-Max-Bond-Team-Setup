@@ -70,7 +70,7 @@ import {
   savePlanner,
   saveRecSwitchMode,
 } from './user-data.js?v=appearance-multi49'
-import { assistCandidates, filterRecommendBySupportCe, formUnlocked, servantBondForms } from './recommend.js'
+import { assistCandidates, filterRecommendBySupportCe, formUnlocked, servantBondForms, servantFormGroups } from './recommend.js'
 import { renderDetailPanel } from './ui/detail-panel.js'
 import { renderQuestBonusHtml } from './ui/quest-bonus.js'
 import { queryConditionKey, queryContext, searchStatusLabel } from './ui/query-context.js'
@@ -96,6 +96,7 @@ import {
   questsInWar,
   questsOfKind,
   questSelectKey,
+  sortQuestWarsByStart,
   visibleQuestKinds,
   validateSnapshot,
   composeRegionCatalog,
@@ -827,6 +828,17 @@ function ceThumb(ce, ok, kind) {
   return ceImgTag(ce, `ce-art ${kind}`, kind)
 }
 
+function formGroupsHtml(slot, svt) {
+  const groups = servantFormGroups(svt)
+  if (!groups.length || groups.reduce((n, group) => n + group.length, 0) < 2) return ''
+  const lines = groups.map((group) => {
+    const mark = group.some((form) => form.key === slot.svtArtKey) ? '本方案' : '加成相同'
+    return `<div><strong>${mark}：</strong>${group.map((form) => esc(form.name || form.key)).join('、')}</div>`
+  }).join('')
+  return `<div class="meta form-groups"><div><strong>灵基 / 灵衣加成</strong></div>${lines}
+    <div>不同灵基或灵衣可能改变特性、属性、COST 与礼装命中；求解器会自动比较全部已解锁形态。只有加成相同时，才优先按账号当前战斗形象展示。</div></div>`
+}
+
 function ownedServants() {
   if (!state.account) return []
   const ids = new Set(state.account.servants.map((item) => item.id))
@@ -1160,10 +1172,10 @@ function selectOptions(items, selected, empty) {
     .join('')}`
 }
 
-function questOptionItems(quests) {
+function questOptionItems(quests, showWar = false) {
   return (quests || []).map((quest) => [
     questSelectKey(quest),
-    `${quest.display || quest.name} · ${quest.ap}AP · 羁绊 ${quest.bond}`,
+    `${quest.display || quest.name}${showWar && quest.war ? ` · ${quest.war}` : ''} · ${quest.ap}AP · 羁绊 ${quest.bond}`,
   ])
 }
 
@@ -1181,9 +1193,9 @@ function questCascadeHtml() {
     parts.push(`<select id="questDiff">${selectOptions(diffs, state.questDiff, '难度')}</select>`)
   } else if (kind === 'grand') {
     parts.push(`<select id="questClassPick">${selectOptions(GRAND_QUEST_CLASSES, state.questClass, '职阶')}</select>`)
-  } else if (kind === 'daily') {
+  } else if (['daily', 'strengthen', 'interlude', 'main', 'warboard', 'heroballad', 'advanced', 'azrael', 'other'].includes(kind)) {
     const selected = state.questId ? `${state.questId}:${state.questPhase}` : ''
-    parts.push(`<select id="questPick">${selectOptions(questOptionItems(questsOfKind(list, 'daily')), selected, '关卡')}</select>`)
+    parts.push(`<select id="questPick">${selectOptions(questOptionItems(questsOfKind(list, kind), ['interlude', 'main', 'warboard', 'heroballad', 'advanced', 'azrael', 'other'].includes(kind)), selected, '关卡')}</select>`)
   } else if (kind === 'event') {
     const wars = eventWars(list).map((war) => [war, war])
     const selected = state.questId ? `${state.questId}:${state.questPhase}` : ''
@@ -1224,7 +1236,7 @@ function questSelectHtml() {
   const options = { category: state.questBrowseCategory, content: state.questBrowseContent,
     war: state.questBrowseWar, query: state.questBrowseQuery, scope: state.questBrowseScope }
   const scopePool = browseQuests(list, { category: options.category, scope: options.scope })
-  const wars = [...new Set(scopePool.map(q => q.war).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh'))
+  const wars = sortQuestWarsByStart(scopePool, [...new Set(scopePool.map(q => q.war).filter(Boolean))])
   const result = browseQuests(list, options)
   const recentKeys = loadRecentQuests(state.region)
   const recent = recentKeys.map(key => list.find(q => questSelectKey(q) === key)).filter(q => q && questWindow(q)[0] !== 'expired' && questWindow(q)[0] !== 'future')
@@ -2138,6 +2150,7 @@ function renderCard(slot, output) {
       ${anySvtNote}
       ${slot.ceMiss ? `<div class="reason">${esc(slot.ceMiss)}</div>` : ''}
       ${slot.spriteReason ? `<div class="reason">${esc(slot.spriteReason)}</div>` : ''}
+      ${!slot.isSupport && svt ? formGroupsHtml(slot, svt) : ''}
       ${renderEventBonusPanel(slot)}
       ${res && !res.eligible && slot.filled ? `<div class="reason">${res.reasonText}</div>` : ''}
       ${lines ? `<div class="lines">${lines}</div>` : ''}
@@ -4081,5 +4094,3 @@ function bindAccountImportHooks() {
 
 bindAccountImportHooks()
 boot()
-
-
