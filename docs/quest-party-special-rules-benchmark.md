@@ -67,3 +67,7 @@ activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以
 - chosen 11 张礼装包含 4 张高收益活动/羁绊礼装和 `9308100..9308160` 的 7 张「英霊逢魔」条件系列礼装。
 
 下一步应把该候选的 packed team 真正 `hydrate` 得到的精确分与逐项 ceiling 对照，定位 627 的差异来自条件礼装效果、Buff 光环归属还是 floor/upper 的松弛；修正后该 fallback 才能安全剪枝。
+
+2026-12-26 已完成该对照：fallback probe hydrate 的精确总分正好是 **80,123**，而用同一批已选礼装逐座计算 `recipientUpper` 的 `seatUpper` 之和也是 80,123（各座 16959/15655/14350/11959/11959/9241）。所以 `recipientUpper` 本身与实际结算一致，问题出在 `maximum` 的线性外推：之前用 `recipientUpper(rate+1)-recipientUpper(rate)` 当作每 1 点 rate 的斜率，但分数包含 `floor(floor(base*first/1000)*second/1000)` 这种阶梯 floor，+1 点的有限差分给出的是取整后的斜率（如 7，而真实线性斜率是 6.523），乘以 1600 点 rate 后高估到 80,750，差正好 627。
+
+正确修法：用 +1000 点 rate 的差分得到整数 `k_i = floor(base*first_i/1000)`，以 `k_i/1000` 为斜率建立有理数上界，取 `floor(sum continuous)` 作为该队的上界；不能再用 +1 差分直接相乘。该修复尚未落地，下一轮实现并重跑基准。
