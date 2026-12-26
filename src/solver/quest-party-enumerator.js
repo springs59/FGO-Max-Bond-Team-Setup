@@ -196,10 +196,42 @@ export function* enumerateQuestPartyTeams(d,state){
     }
     ranked.sort((a,b)=>b.value-a.value)
     const slotCount=remainingNonBond[0]
-    const chosen=ranked.slice(0,slotCount)
+    let chosen=ranked.slice(0,slotCount)
     const continuous=chosen.reduce((n,x)=>n+x.value,constant)
     const maximum=Math.floor(continuous+1e-6)
     if(maximum<=state.bestScore){stats.scorePruned++;return}
+    let tieProof=null
+    if(slotCount&&slotCount<ranked.length){
+     const boundary=ranked[slotCount-1].value
+     let start=slotCount-1,end=slotCount
+     while(start>0&&Math.abs(ranked[start-1].value-boundary)<=1e-9)start--
+     while(end<ranked.length&&Math.abs(ranked[end].value-boundary)<=1e-9)end++
+     const pick=slotCount-start,total=end-start
+     if(pick<total){
+      let combinations=1
+      for(let i=1;i<=pick;i++)combinations=combinations*(total-pick+i)/i
+      if(combinations<=64){
+       const fixed=ranked.slice(0,start)
+       const evaluate=list=>{
+        const rates=new Float64Array(picked.length);let flat=0
+        for(const {c} of list){flat+=c.effect.flat;for(let k=0;k<picked.length;k++)rates[k]+=c.effect.rates[pickedRows[k]]}
+        let score=0
+        for(let at=0;at<picked.length;at++){
+         const row=pickedRows[at]
+         score+=recipientUpper(picked[at].r,picked[at].p,knownRates[at]+fixedRates[row]+supportRates[row]+rates[at],knownFlat+fixedFlat+supportFlat+flat,aura)
+        }
+        return score
+       }
+       let bestScore=-Infinity,bestList=null
+       const choose=(at,left,acc)=>{
+        if(left===0){const list=fixed.concat(acc);const score=evaluate(list);if(score>bestScore){bestScore=score;bestList=list}return}
+        for(let i=at;i<=end-left;i++){acc.push(ranked[i]);choose(i+1,left-1,acc);acc.pop()}
+       }
+       choose(start,pick,[])
+       if(bestList){chosen=bestList;tieProof={firstLowerValue:ranked[end]?.value??null}}
+      }
+     }
+    }
     const originals=fields.map(f=>{const s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';return [s[f.field],s[mlb]]})
     let at=0,cost=picked.reduce((n,x)=>n+x.r.cost,0)
     const assignable=[...fields.filter(f=>f.field==='ce'),...fields.filter(f=>f.field==='reward')]
@@ -217,6 +249,10 @@ export function* enumerateQuestPartyTeams(d,state){
     for(let k=0;k<chosen.length;k++){const c=chosen[k].c;knownFlat-=c.effect.flat;for(let at2=0;at2<picked.length;at2++)knownRates[at2]-=c.effect.rates[pickedRows[at2]]}
     for(let k=0;k<fields.length;k++){const f=fields[k],s=slots[f.p-1],mlb=f.field==='ce'?'mlb':f.field+'Mlb';s[f.field]=originals[k][0];s[mlb]=originals[k][1]}
     if(state.bestScore>=maximum)return
+    if(tieProof?.firstLowerValue!=null){
+     const alternativeMaximum=Math.floor(continuous-ranked[slotCount-1].value+tieProof.firstLowerValue+1e-6)
+     if(state.bestScore>=alternativeMaximum)return
+    }
     // If the chosen multiset is strictly ahead of the next item at the slot
     // cutoff, every other multiset's continuous upper is at most continuous -
     // lastChosen + firstExcluded. A floor below the incumbent proves the

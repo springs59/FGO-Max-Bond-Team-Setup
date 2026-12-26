@@ -81,3 +81,5 @@ activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以
 合入后 15 秒基准回到 fast-path 速度：`nodes=2,048`、`scorePruned=77,690`、best 80,123（约 3.4s）；60 秒 `nodes=8,448`、`scorePruned=348,118`，仍 `maximumProven=false`（说明后面还有其他未完成的队伍枚举，但 627 分 fallback 已解决）。相关 oracle / all-settled / multi-grand 测试通过。
 
 同日 300 秒复测：前约 250 秒维持 fast path（35,584 nodes / 1.32M scorePruned），随后 `nodes` 在几秒内暴涨到 3.7M，最终 `nodes=3,769,344`、`scorePruned=4,685,651`、best 仍 80,123、`maximumProven=false`。说明 627 分 fallback 已解决，但后面还有 **至少一个新的 fallback team** 未定位；下一步继续抓它的 probe 后 upper/actual 差值。`同分折叠` 的推荐队伍 tab 已按 total 分组，但“全部已计算”结果仍按等效方案组计数，全局同分折叠尚未实现。
+
+2026-12-26 已抓出第二个 fallback：队伍为 100200/100100/600100/400100/200100(Emiya)/800100(Маш, c800190)，grandSeats `[1,3,4,5,6]`；末尾 2609.2 连续分在 `9408800 異星の神` 与 `9409320 流転の剣聖` 之间形成边界 tie。逐项评估两种 tie 组合均为 80,123；把边界项换成下一档（2391.8）后的连续上界为 79,907.8 → floor 79,907 ≤ 80,123。已实现 **boundary-tie 枚举**（最多 64 组合）：在 yield 前把边界 tie 的所有小组合逐一精确评估，选真实最高者；随后若其他非 tie 组合上界不高于该结果，即可剪枝。复测 300 秒：`nodes=42,496`（此前 3.7M），`evaluated=27`，`scorePruned=1,610,960`，没有新的 fallback，best 80,123，`maximumProven=false`（继续正常扫描，不再爆炸）。下一步是继续跑更久或进一步收紧普通队伍上界。
