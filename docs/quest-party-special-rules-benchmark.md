@@ -71,3 +71,5 @@ activeGrandBoard 的困难在于多冠位带来的多个免费奖励礼装位以
 2026-12-26 已完成该对照：fallback probe hydrate 的精确总分正好是 **80,123**，而用同一批已选礼装逐座计算 `recipientUpper` 的 `seatUpper` 之和也是 80,123（各座 16959/15655/14350/11959/11959/9241）。所以 `recipientUpper` 本身与实际结算一致，问题出在 `maximum` 的线性外推：之前用 `recipientUpper(rate+1)-recipientUpper(rate)` 当作每 1 点 rate 的斜率，但分数包含 `floor(floor(base*first/1000)*second/1000)` 这种阶梯 floor，+1 点的有限差分给出的是取整后的斜率（如 7，而真实线性斜率是 6.523），乘以 1600 点 rate 后高估到 80,750，差正好 627。
 
 正确修法：用 +1000 点 rate 的差分得到整数 `k_i = floor(base*first_i/1000)`，以 `k_i/1000` 为斜率建立有理数上界，取 `floor(sum continuous)` 作为该队的上界；不能再用 +1 差分直接相乘。该修复尚未落地，下一轮实现并重跑基准。
+
+同日第一次尝试该有理数上界（8 秒基准）后，已能找到的 best 从 80,123 回退到 76,536，说明当前写法不是正确的收紧上界（可能漏了 flat/teapot 或 `recipientUpper` 的某项常量），会漏掉 80,123 的候选；已立即撤回，未提交为代码改动。回归测试仍全过但这不足以证明该上界正确，下一步需对照该 fallback 逐座验证 `continuous` 与 `recipientUpper` 的数值后再合入。
