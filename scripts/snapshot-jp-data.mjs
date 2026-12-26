@@ -12,11 +12,12 @@ import { validateRegionalSnapshot } from '../src/regional-data.js'
 export async function buildJpSnapshot({ pull, enrichFormPassives, previous = null }) {
   const region = 'JP'
   const required = value => { if (!Array.isArray(value) || !value.length) throw Error('JP export missing'); return value }
-  const [nice, basic, equips, eventsNice, basicEvents, wars, free, main] = await Promise.all([
+  const [nice, basic, equips, eventsNice, basicEvents, wars, free, main, strengthen, interlude] = await Promise.all([
     pull('/export/JP/nice_servant.json'), pull('/export/JP/basic_servant.json'),
     pull('/export/JP/nice_equip.json'), pull('/export/JP/nice_event.json'),
     pull('/export/JP/basic_event.json'), pull('/export/JP/basic_war.json'),
     pull('/basic/JP/quest/phase/search?type=free'), pull('/basic/JP/quest/phase/search?type=main'),
+    pull('/basic/JP/quest/phase/search?warId=1001'), pull('/basic/JP/quest/phase/search?type=friendship'),
   ])
   const basics = new Map(required(basic).map(s => [s.id, s]))
   for (const row of required(nice)) if (!Number.isInteger(row.cost) || row.cost < 0) throw Error('JP COST missing: ' + row.id)
@@ -25,7 +26,7 @@ export async function buildJpSnapshot({ pull, enrichFormPassives, previous = nul
   const bondBonuses = { ...buildBondBonusSnapshot({ servantsNice: nice, eventsNice: required(eventsNice), basicEvents: required(basicEvents) }), region }
   const decision = bondBonusPublishDecision({ previous: previous?.bondBonuses, candidate: bondBonuses })
   if (!decision.ok) throw Error(decision.errors.join('; '))
-  const rawQuests = [...required(free), ...(main || [])]
+  const rawQuests = [...required(free), ...(main || []), ...(strengthen || []), ...(interlude || [])]
   const permanent = await loadPermanentQuestSources({ pull, events: eventsNice, wars, region })
   rawQuests.push(...permanent.rows)
   const eventWars = liveLimitedEventWars(eventsNice, Date.now() / 1000, region)

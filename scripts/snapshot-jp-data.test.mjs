@@ -25,6 +25,8 @@ async function pull(path) {
   if (path.includes('type=main')) return [quest(2, 'main', 1), quest(5, 'main', 1, 'Zero bond scene')]
   if (path.includes('warId=701')) return [quest(4, 'event', 701)]
   if (path.includes('warId=700')) return [{ ...quest(3, 'daily', 700, '剣の修練場'), warLongName: 'カルデアゲート' }]
+  if (path.includes('warId=1001')) return [{ ...quest(6, 'event', 1001, '強化クエスト テスト'), warLongName: '強化クエスト', afterClear: 'close' }]
+  if (path.includes('type=friendship')) return [{ ...quest(7, 'friendship', 1003, '幕間テスト'), warLongName: '幕間の物語', afterClear: 'close' }]
   const raw = path.match(/\/raw\/JP\/quest\/(\d+)\/(\d+)$/)
   assert.ok(raw, 'unexpected read: ' + path)
   const id = Number(raw[1])
@@ -35,9 +37,11 @@ const first = await buildJpSnapshot({ pull, enrichFormPassives })
 assert.equal(validateRegionalSnapshot(first, 'JP').ok, true)
 assert.equal(first.servants.length, 401)
 assert.equal(first.ces.length, 101)
-assert.equal(first.quests.length, 4)
+assert.equal(first.quests.length, 6)
 assert.ok(first.quests.every(q => q.bond === 800 + q.id && q.region === 'JP'))
 assert.equal(first.quests.find(q => q.id === 4).eventId, 9001)
+assert.equal(first.quests.find(q => q.id === 6).type, 'event')
+assert.equal(first.quests.find(q => q.id === 7).type, 'friendship')
 assert.equal(first.questBrowserIndex.region, 'JP')
 assert.equal(first.questBrowserIndex.quests[2].afterClear, 'close')
 assert.equal(first.servants[0].abilities[0].name, 'JP skill')
