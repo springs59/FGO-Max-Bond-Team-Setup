@@ -736,15 +736,23 @@ export function visibleQuestKinds(list, now = Date.now() / 1000) {
 }
 
 export function freeWars(list) {
-  return [...new Set(questsOfKind(list, 'free').map((quest) => warLabel(quest, '自由本')))].sort((a, b) =>
-    a.localeCompare(b, 'zh'),
-  )
+  return sortQuestWarsByStart(list, [...new Set(questsOfKind(list, 'free').map((quest) => warLabel(quest, '自由本')))])
 }
 
 export function eventWars(list, now = Date.now() / 1000) {
-  return [...new Set(liveQuestsOfKind(list, 'event', now).map((quest) => warLabel(quest, '活动副本')))].sort((a, b) =>
-    a.localeCompare(b, 'zh'),
-  )
+  return sortQuestWarsByStart(list, [...new Set(liveQuestsOfKind(list, 'event', now).map((quest) => warLabel(quest, '活动副本')))])
+}
+
+// In-game release order is the stable way to browse chapters/events. A war's
+// start is the earliest openedAt among its quests; unknown times sort last.
+export function sortQuestWarsByStart(list, names) {
+  const starts = new Map()
+  for (const quest of list || []) {
+    const name = warLabel(quest)
+    const at = Number(quest.openedAt) || 0
+    if (!starts.has(name) || at < starts.get(name)) starts.set(name, at)
+  }
+  return [...names].sort((a, b) => (starts.get(a) ?? Infinity) - (starts.get(b) ?? Infinity) || a.localeCompare(b, 'zh'))
 }
 
 export function questsInWar(list, war, kind = 'free', now = Date.now() / 1000) {

@@ -96,6 +96,7 @@ import {
   questsInWar,
   questsOfKind,
   questSelectKey,
+  sortQuestWarsByStart,
   visibleQuestKinds,
   validateSnapshot,
   composeRegionCatalog,
@@ -1224,7 +1225,7 @@ function questSelectHtml() {
   const options = { category: state.questBrowseCategory, content: state.questBrowseContent,
     war: state.questBrowseWar, query: state.questBrowseQuery, scope: state.questBrowseScope }
   const scopePool = browseQuests(list, { category: options.category, scope: options.scope })
-  const wars = [...new Set(scopePool.map(q => q.war).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh'))
+  const wars = sortQuestWarsByStart(scopePool, [...new Set(scopePool.map(q => q.war).filter(Boolean))])
   const result = browseQuests(list, options)
   const recentKeys = loadRecentQuests(state.region)
   const recent = recentKeys.map(key => list.find(q => questSelectKey(q) === key)).filter(q => q && questWindow(q)[0] !== 'expired' && questWindow(q)[0] !== 'future')

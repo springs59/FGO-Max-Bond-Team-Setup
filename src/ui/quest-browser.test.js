@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { browseQuests, decorateQuest, questCategory, questContent, questRepeatability, questWindow, questTags, rememberQuest, loadRecentQuests, saveRecentQuests } from './quest-browser.js'
 import { buildQuestBrowserIndex } from '../../scripts/build-quest-browser-index.mjs'
-import { questGroupLabel, questKindOf, slimQuests } from '../game-data.js'
+import { questGroupLabel, questKindOf, slimQuests, sortQuestWarsByStart } from '../game-data.js'
 
 const now = 150
 const story = { id: 1, phase: 2, type: 'main', name: '第十话 池田屋', war: '新选组', eventId: 7, bond: 165, openedAt: 100, closedAt: 200, afterClear: 'close' }
@@ -123,6 +123,13 @@ const memorial = { ...free, id: 12, name: 'オロチ・フロストレルム 追
 assert.deepEqual(decorateQuest(memorial).aliases, ['オロチ・フロストレルム 追忆战α', '终章'])
 assert.equal(browseQuests([decorateQuest(memorial)], { query: '追忆', category: 'event', now }).length, 1)
 assert.equal(browseQuests([decorateQuest(memorial)], { query: '终章', now }).length, 1)
+
+// Chapter/event dropdowns and quest results follow actual release order,
+// not alphabet or bond-only order.
+const earlyWarQuest = { ...free, id: 30, openedAt: 100, war: '早开章节', bond: 1 }
+const lateWarQuest = { ...free, id: 31, openedAt: 300, war: '晚开章节', bond: 999 }
+assert.deepEqual(sortQuestWarsByStart([lateWarQuest, earlyWarQuest], ['晚开章节', '早开章节']), ['早开章节', '晚开章节'])
+assert.deepEqual(browseQuests([lateWarQuest, earlyWarQuest], { category: 'free', now: 400 }).map(q => q.id), [30, 31])
 assert.deepEqual(rememberQuest(['1:2', '2:2'], story), ['1:2', '2:2'])
 const store = { data: new Map(), getItem(key) { return this.data.get(key) }, setItem(key, value) { this.data.set(key, value) } }
 assert.equal(saveRecentQuests(['1:2'], 'CN', store), true)
