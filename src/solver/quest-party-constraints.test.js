@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import {createScoreTeamSearch,recommendTeam} from '../recommend.js'
 import {questPartyRules,availableSystemSupports} from '../quest-party-rules.js'
 import {QUEST_RESTRICTION_TYPES} from '../quest-party-constraints.js'
@@ -228,3 +229,18 @@ for(const restriction of [
  cases++
 }
 console.log(JSON.stringify({passed:true,cases,physicalTeams:teams,registeredRuleTypes:QUEST_RESTRICTION_TYPES.length}))
+
+// Snapshot-level guard: every supported CN/JP quest must explicitly resolve
+// the standard support rule. A future quest that omits metadata and would
+// silently become "support optional" must fail this regression first.
+let auditedQuests=0
+for(const [region,file] of [['CN','../data/quests.json'],['JP','../data/jp/bundle.json']]){
+ const source=JSON.parse(fs.readFileSync(new URL(file,import.meta.url),'utf8'))
+ for(const quest of (source.quests||source)){
+  const rules=questPartyRules(quest)
+  if(!rules.supported)continue
+  assert.ok(rules.noSupport||rules.requiresSupport,`${region} quest ${quest.id} ${quest.name||''} has supported rules but neither noSupport nor requiresSupport`)
+  auditedQuests++
+ }
+}
+console.log(JSON.stringify({passed:true,auditedSupportedQuests:auditedQuests,supportRuleCoverage:'CN+JP'}))
