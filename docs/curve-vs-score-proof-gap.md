@@ -1,5 +1,7 @@
 # 曲线 / 预计算结果与最高分证明的差距 — JP 4000806 `activeGrandBoard`
 
+> **重要更正（2026-12-27，晚于下文分析）**：后来确认标准 FGO 编成为最多 5 名己方 + 1 名必选助战；本报告和当时求解使用的是 `compilePartyConstraints` 默认 `requiresSupport=false` 的错误域，`externalPartyLayouts` 多包含了无好友空布局。因此下文的 80,123（6 己方无助战）**不合法**，不能作为 4000806 的答案；其中关于已检入曲线不可用、匿名上界 129,153、formation 域缺无好友分支以及 Grand 子集重复的定位仍成立，但数值/incumbent对比需在修复后的有偿支援域重跑。修复后 4000806 的 `requiresSupport=true`，外部布局只剩 6 个好友位置；30 秒/5 分钟当前 best 是 **67,573**（不含非法无助战分支），详见 benchmark 文档末尾。
+
 2026-12-27 · 基线 `bc10cef`（分支 `fix/memorial-quest-search-and-categories`）· 只读分析
 
 本文没有改 `src/solver/quest-party-enumerator.js`、`src/recommend.js`、`src/solver/score-team-*` 或

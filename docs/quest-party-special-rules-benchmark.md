@@ -1,5 +1,7 @@
 # 羁绊配队 · 特殊规则算法基准（activeGrandBoard）
 
+> **重要更正（2026-12-27）**：FGO 标准编成是“最多 5 名己方 + 1 名必选助战”。此前 `compilePartyConstraints` 对 extended quest 默认 `requiresSupport=false`，`allowSupport:true` 还包含 `external=[]` 的无好友分支，所以下文的 **80,123（6 己方无助战）不是合法队伍**，此前所有 80,123 证明进度对 4000806 作废，仅保留为排查历史。修复后 `requiresSupport=true`、只枚举 6 个好友位置；当前仅跑到 best **67,573**，30 秒 nodes 1,822,464、5 分钟 nodes 16,536,320、`maximumProven=false`（待续）。Z1/rank 缓存和全部回归测试仍通过。
+
 2026-12-26 · 本机 Node 24.22.3，Windows。目标关卡：日服 `4000806 オロチ・フロストレルム 追憶戦α`，`mode=free`、无 COST 上限、`retainAllSettled=false`、`aiMode=off`，只让搜索跑固定时间。
 
 复现：

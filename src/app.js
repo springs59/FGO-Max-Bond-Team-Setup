@@ -1317,7 +1317,7 @@ function questPickedLine() {
     ? rules.noSupport ? ' · 无助战，己方最多六人，可锁定空位'
       : rules.supportPolicy === 'system' ? ' · 仅系统助战，固定成员与装备'
       : rules.supportPolicy === 'either' ? ' · 好友 / 可用系统助战'
-      : ' · 好友助战（可选，可不带）'
+      : rules.requiresSupport ? ' · 好友助战（必须编入 1 骑）' : ' · 好友助战'
     : ''
   return `${state.questName}${ap} · ${type} · ${cls}${baseText}${supportText}`
 }

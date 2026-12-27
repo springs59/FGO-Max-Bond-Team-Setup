@@ -16,8 +16,13 @@ export function needsExtendedPartyRules(quest={}){
 }
 export function compilePartyConstraints(quest={}){
  const flags=quest.flags||[],unsupported=[],counts=[],seatRules=[],unique=[],costumes={},grandPositions=[],grandRules=[]
- let ownMin=1,ownMax=6,totalMin=1,totalMax=6,supportOnly=flags.includes('supportOnlyBattle'),supportPositions=six.slice(),requiresSupport=false
+ let ownMin=1,ownMax=6,totalMin=1,totalMax=6,supportOnly=flags.includes('supportOnlyBattle'),supportPositions=six.slice()
  let noSupport=Boolean(quest.noSupport||flags.includes('eventDeckNoSupport')||(flags.includes('noSupportList')||quest.isNpcOnly)&&!quest.supportServants?.length&&!quest.npcSupportCount)
+ // Standard FGO parties use at most five own Servants plus one mandatory
+ // support. Only quests that explicitly disable support (noSupport) may use
+ // six own Servants; supportOnly/fixedSupportPosition also set this below.
+ // This mirrors the simple questPartyRules path's partyMetadataComplete rule.
+ let requiresSupport=Boolean(quest.partyMetadataComplete&&!noSupport)
  for(const row of quest.restrictions||[]){
   const r=rec(row),values=(r.targetVals||[]).map(Number),seats=(r.targetVals2||[]).map(Number),range=r.rangeType||'none'
   if(['mySvtNum','svtNum'].includes(r.type)){

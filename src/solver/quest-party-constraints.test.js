@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {createScoreTeamSearch,recommendTeam} from '../recommend.js'
 import {questPartyRules,availableSystemSupports} from '../quest-party-rules.js'
 import {QUEST_RESTRICTION_TYPES} from '../quest-party-constraints.js'
+import {externalPartyLayouts} from './quest-party-domain.js'
 const svt=(id,traits=[id],className='saber')=>({id,collectionNo:id,name:'S'+id,className,rarity:3,cost:1,traitIds:traits})
 const servants=[svt(1,[1,10]),svt(2,[2,20],'archer')]
 const ce=(id,rate=100)=>({id,name:'CE'+id,cost:1,skills:[0,4].map(condLimitCount=>({condLimitCount,funcs:[{target:'ptFull',rate,eventId:0}]}))})
@@ -193,6 +194,19 @@ for(const sameClass of [false,true]){
 // needs a support-Grand capability the anonymous friend row cannot represent,
 // and 2/3/4/22/23 have no verified runtime semantics or live definition.
 // None may quietly compile into a relaxed party constraint.
+{
+ const quest={partyMetadataComplete:true,flags:[],restrictions:[r('activeGrandBoard',[1,2,3,4,5,6])]}
+ const required=questPartyRules(quest)
+ assert.equal(required.noSupport,false)
+ assert.equal(required.requiresSupport,true,'standard FGO quests need one support, not optional support')
+ const layouts=[...externalPartyLayouts(quest,required,{},true)]
+ assert.ok(layouts.length>0)
+ assert.ok(layouts.every(layout=>layout.length===1&&layout[0].friend),'mandatory support must exclude the no-friend empty layout')
+ const disabled=questPartyRules({...quest,noSupport:true})
+ assert.equal(disabled.noSupport,true)
+ assert.equal(disabled.requiresSupport,false)
+ cases++
+}
 for(const restriction of [
  r('rarity',[3],'below'),
  r('totalCost',[16],'below'),
