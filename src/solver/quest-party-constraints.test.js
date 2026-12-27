@@ -205,6 +205,8 @@ for(const sameClass of [false,true]){
  const disabled=questPartyRules({...quest,noSupport:true})
  assert.equal(disabled.noSupport,true)
  assert.equal(disabled.requiresSupport,false)
+ const bareGrand=questPartyRules({id:83951001,type:'grand',questType:'grand',questClass:'saber'})
+ assert.equal(bareGrand.requiresSupport,true,'grand placeholder records without metadata still require support')
  cases++
 }
 for(const restriction of [

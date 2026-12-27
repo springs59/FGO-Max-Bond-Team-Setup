@@ -9,7 +9,7 @@ export function questPartyRules(quest = {}) {
   const unsupported = []
   const supports = quest.supportServants || []
   let supportPolicy = quest.supportPolicy || (supports.length ? 'either' : 'friend')
-  let requiresSupport = Boolean(quest.partyMetadataComplete && !noSupport)
+  let requiresSupport = Boolean(!noSupport && (quest.partyMetadataComplete || quest.type === 'grand'))
   let supportPosition = 6
   if (flags.includes('supportOnlyBattle')) unsupported.push('全队固定助战编成')
   if (flags.includes('supportOnlyForceBattle') || supports.some(s => s.required)) {
