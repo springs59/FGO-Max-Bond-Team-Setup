@@ -2059,9 +2059,8 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 }
 @media (max-width: 900px) {
   .workspace-intro-tag { display: none; }
-  .quest-categories { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-inline: contain; }
-  .quest-categories::-webkit-scrollbar { display: none; }
-  .quest-categories button { flex: 0 0 auto; white-space: nowrap; min-height: 42px; padding: 8px 12px; scroll-snap-align: start; }
+  .quest-categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; padding: 0; overflow: visible; }
+  .quest-categories button { width: 100%; white-space: normal; min-height: 42px; padding: 8px 6px; }
 }
 @media (max-width: 640px) {
   body { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(32px, env(safe-area-inset-bottom)); }
@@ -2069,20 +2068,17 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
   .planner-header { gap: 12px; margin-bottom: 12px; }
   .brand-kicker { margin-bottom: 4px; }
   .planner-brand .sub { margin-top: 4px; }
-  .top-actions { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 8px; overflow-x: auto; margin: 0 -2px; padding: 0 0 8px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-inline: contain; }
-  .top-actions::-webkit-scrollbar { display: none; }
-  .toolbar-group { flex: 0 0 auto; display: block; padding: 0; border: 0; background: transparent; scroll-snap-align: start; }
-  .toolbar-label { display: none; }
-  .toolbar-items { flex-wrap: nowrap; gap: 8px; }
-  .toolbar-items button, .toolbar-items .file, .toolbar-items .glossary-link { flex: 0 0 auto; white-space: nowrap; min-height: 42px; background: var(--panel); border: 1px solid var(--line); }
+  .top-actions { flex-wrap: wrap; justify-content: flex-start; gap: 8px; overflow: visible; margin: 0; padding: 0; }
+  .toolbar-group { flex: 1 1 100%; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .toolbar-label { display: block; color: var(--mute); font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+  .toolbar-items { flex-wrap: wrap; gap: 8px; }
+  .toolbar-items button, .toolbar-items .file, .toolbar-items .glossary-link { flex: 0 0 auto; white-space: nowrap; min-height: 40px; padding: 6px 10px; background: var(--panel); border: 1px solid var(--line); }
   .workspace-nav { top: max(4px, env(safe-area-inset-top)); margin-bottom: 16px; }
   .workspace-nav button { min-height: 62px; }
   .workspace-intro { margin-bottom: 12px; }
   .workspace-intro p { margin-top: 3px; }
   .account-section { margin-bottom: 12px; }
-  .account-bar .account-bar-actions { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; overscroll-behavior-inline: contain; }
-  .account-bar .account-bar-actions::-webkit-scrollbar { display: none; }
-  .account-bar .account-bar-actions > * { flex: 0 0 auto; }
+  .account-bar .account-bar-actions { flex-wrap: wrap; overflow: visible; padding-bottom: 0; }
   .planner-side .rec-go { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 60; padding: 0; display: flex; flex-direction: column; }
   .planner-side .rec-go .rec-go-btn { box-shadow: 0 4px 14px rgb(24 42 65 / 16%); }
   .planner-side .rec-go .rec-busy-hint { order: -1; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }

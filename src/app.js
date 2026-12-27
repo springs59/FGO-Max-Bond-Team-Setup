@@ -2878,12 +2878,6 @@ function render() {
 
   for(const pos of openExplanations){const note=app.querySelector(`.card[data-pos="${pos}"] .slot-explanation`);if(note)note.open=true}
   bind(app)
-  const questCategoryStrip=app.querySelector('.quest-categories')
-  const activeQuestCategory=questCategoryStrip?.querySelector('button.active')
-  if(questCategoryStrip&&activeQuestCategory&&questCategoryStrip.clientWidth>0&&questCategoryStrip.scrollWidth>questCategoryStrip.clientWidth+1){
-    const stripRect=questCategoryStrip.getBoundingClientRect(),activeRect=activeQuestCategory.getBoundingClientRect()
-    questCategoryStrip.scrollLeft+=activeRect.left-stripRect.left-(questCategoryStrip.clientWidth-activeRect.width)/2
-  }
   hydrateComparisonArt(app,{fetchNice:fetchServantNice,region:state.region})
   saveCurrentPlanner()
 }
