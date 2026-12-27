@@ -1,5 +1,6 @@
 import { createFgoCapture } from '../capture/fgo-sdk.js'
-import { createNativeCaptureTransport, openCapturePage } from '../capture/native-transport.js'
+import { createNativeCaptureTransport } from '../capture/native-transport.js'
+import qrcode from '../vendor/qrcode.js'
 
 let activeClose = null
 export function closeCaptureDialog() { if (activeClose) activeClose() }
@@ -12,9 +13,9 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
   dialog.innerHTML = `<header class="capture-head"><div><span class="capture-kicker">FGO · CN CAPTURE</span><h2>国服在线抓包</h2></div><button type="button" data-capture-close>关闭</button></header>
     <div class="capture-body"><p class="capture-note">由官方 B 站 SDK 获取一次性登录授权。只读取这次授权得到的原始登录响应，不保存密码或 access_key，也不会把账号凭据写入本机。仅支持国服安卓区 / iOS 区服务器。</p>
       <div class="capture-row"><label>角色所在区服<select data-capture-server><option value="android">安卓区</option><option value="ios">iOS 区</option></select></label><button type="button" data-capture-start class="primary">生成扫码登录</button></div>
-      <div class="capture-progress" hidden><p data-capture-state role="status" aria-live="polite"></p><button type="button" data-capture-open hidden>重新打开官方扫码页</button></div>
+      <div class="capture-progress" hidden><p data-capture-state role="status" aria-live="polite"></p><div class="capture-qr" data-capture-qr hidden></div></div>
       <p class="capture-error" data-capture-error role="alert"></p>
-      <p class="capture-hint">扫码：需要用手机官方客户端扫描新打开的 B 站授权页面二维码并确认。扫码完成前不要关闭本窗口。</p>
+      <p class="capture-hint">扫码：用手机哔哩哔哩客户端扫描上方二维码并确认。扫码完成前不要关闭本窗口。</p>
       <section class="capture-password"><h3>也可以使用 B 站账号密码登录</h3><p>账号密码只用于向官方 B 站 SDK 发起本次登录，不保存、不写日志；如果触发安全验证，请在下方完成。</p><label>B 站账号<input type="text" data-capture-account maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" /></label><label>密码<input type="password" data-capture-password-input maxlength="256" autocomplete="off" /></label><button type="button" data-capture-password class="primary">账号密码登录并抓包</button></section>
       <iframe class="capture-captcha" data-capture-captcha sandbox="allow-scripts" referrerpolicy="no-referrer" title="安全验证" hidden></iframe></div>`
   document.body.append(dialog)
@@ -25,7 +26,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
   const passwordStart = dialog.querySelector('[data-capture-password]')
   const accountInput = dialog.querySelector('[data-capture-account]')
   const passwordInput = dialog.querySelector('[data-capture-password-input]')
-  const reopen = dialog.querySelector('[data-capture-open]')
+  const qrBox = dialog.querySelector('[data-capture-qr]')
   const captchaFrame = dialog.querySelector('[data-capture-captcha]')
   let stopped = false, timer = 0, loginUrl = '', session = null, user = null, captchaCleanup = () => {}
   const fail = (error) => { errorBox.textContent = error?.message || String(error || '抓包失败') }
@@ -60,7 +61,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
     if (stopped) return
     stateBox.textContent = captured.parseError ? `已拿到原始回包并保留；统计解析提示：${captured.parseError}` : '在线抓包完成：原始回包已保留并导入账号'
     session = null; user = null; loginUrl = ''; passwordInput.value = ''
-    reopen.hidden = true
+    qrBox.hidden = true
   }
   const askCaptcha = (challenge) => new Promise((resolve, reject) => {
     captchaCleanup()
@@ -74,7 +75,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
     captchaCleanup = cleanup
     window.addEventListener('message', onMessage)
     captchaFrame.hidden = false
-    captchaFrame.onload = () => captchaFrame.contentWindow.postMessage({ type: 'start', nonce, gt: challenge.gt, challenge: challenge.challenge }, '*')
+    captchaFrame.onload = () => { captchaFrame.contentWindow.postMessage({ type: 'start', nonce, gt: challenge.gt, challenge: challenge.challenge }, '*'); setTimeout(() => captchaFrame.scrollIntoView({ block: 'nearest' }), 150) }
     captchaFrame.src = `${new URL('../../native/captcha-frame.html', import.meta.url)}?parent=${encodeURIComponent(location.origin)}`
     stateBox.textContent = '请完成下方的安全验证'
   })
@@ -83,6 +84,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
     if (!account || !password) throw new Error('请输入 B 站账号和密码')
     let verification = null
     for (let attempt = 0; attempt < 3; attempt++) {
+      progress.hidden = false; qrBox.hidden = true
       const result = await session.passwordLogin(account, password, verification)
       if (result.state === 'authorized') { await finishCapture(session, result.user); return }
       if (result.state !== 'challenge') throw new Error('账号密码登录失败')
@@ -92,15 +94,16 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
     }
     throw new Error('安全验证未通过，请重新尝试')
   }
-  reopen.addEventListener('click', () => { if (loginUrl) openCapturePage(loginUrl) })
   start.addEventListener('click', async () => {
-    errorBox.textContent = ''; start.disabled = true; progress.hidden = true; reopen.hidden = false
+    errorBox.textContent = ''; start.disabled = true; progress.hidden = true
     try {
       session = await newSession()
       const qr = await session.generateQr()
       loginUrl = qr.loginUrl
       progress.hidden = false; stateBox.textContent = '等待扫码…请在官方授权页确认登录'
-      openCapturePage(loginUrl)
+      const qrImage = qrcode(0, 'M'); qrImage.addData(loginUrl); qrImage.make()
+      qrBox.innerHTML = qrImage.createSvgTag({ cellSize: 4, margin: 8, scalable: true })
+      qrBox.hidden = false
       const poll = async () => {
         if (stopped || !session) return
         try {
@@ -116,7 +119,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
     } catch (error) { fail(error); start.disabled = false }
   })
   passwordStart.addEventListener('click', async () => {
-    errorBox.textContent = ''; passwordStart.disabled = true; progress.hidden = true; reopen.hidden = true
+    errorBox.textContent = ''; passwordStart.disabled = true; progress.hidden = true; qrBox.hidden = true
     try { session = await newSession(); await passwordFlow() }
     catch (error) { if (!stopped) { fail(error); passwordStart.disabled = false } }
   })
