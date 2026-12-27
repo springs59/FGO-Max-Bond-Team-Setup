@@ -26,6 +26,7 @@ let dest='native/site'
 for(let i=0;i<process.argv.length;i++){const arg=process.argv[i];if(arg.startsWith('--out='))dest=arg.slice(6);else if(arg==='--out')dest=process.argv[++i]}
 await mkdir(dest,{recursive:true})
 for(const name of ['index.html','glossary.html','formation.html','src','generated']) await cp(name,`${dest}/${name}`,{recursive:true,filter:source=>!source.includes('/.atlas-raw')&&!source.includes('/.snapshot-staging')&&!source.endsWith('.test.js')&&!source.includes('generated/quest-matrix')})
+try{await cp('game-protocol.json',`${dest}/game-protocol.json`)}catch(error){if(error.code!=='ENOENT')throw error}
 await mkdir(`${dest}/native`,{recursive:true})
 for(const name of ['tasks.css','host.html'])await cp(`native/${name}`,`${dest}/native/${name}`,{recursive:true})
 await cp('native/shared',`${dest}/native/shared`,{recursive:true,filter:source=>!noUpdate||!source.endsWith('software-ui.js')})

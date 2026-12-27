@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, ipcMain, Tray, Menu, nativeImage, Notification } = require('electron')
+const { app, BrowserWindow, protocol, net, ipcMain, Tray, Menu, nativeImage, Notification, shell } = require('electron')
 const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url')
 const softwareUpdatePath=(()=>{try{return require.resolve('./software-update.cjs')}catch{return null}})()
 const setupSoftwareUpdate=softwareUpdatePath?require('./software-update.cjs'):null
@@ -81,6 +81,10 @@ app.whenReady().then(()=>{
     return {status:response.status,headers:Object.fromEntries(response.headers),body:bytes.toString('base64')}
   })
   ipcMain.on('native-command',(event,value)=>{if(trusted(event))command(value)})
+  ipcMain.handle('native-open-capture',async(event,url)=>{
+    if(!trusted(event)||typeof url!=='string'||!url.startsWith('https://game.bilibili.com/sdk/scanH5/'))throw Error('CAPTURE_DESTINATION_REJECTED')
+    await shell.openExternal(url);return true
+  })
   ipcMain.on('native-auto',(event,value)=>{if(trusted(event)){settings.auto=value===true;fs.writeFileSync(config,JSON.stringify(settings));schedule()}})
   ipcMain.on('native-open-tasks',event=>{if(trusted(event))showTasks()})
   ipcMain.on('native-apply',event=>{if(trusted(event)){showMain();main.reload();tasks?.close()}})

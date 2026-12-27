@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.webkit.*;
 import androidx.work.*;
 import org.json.JSONObject;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> selectedFiles;
@@ -57,6 +59,27 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void openTasks() { runOnUiThread(()->startActivity(new Intent(MainActivity.this,MainActivity.class).putExtra("tasks",true))); }
         @JavascriptInterface public void auto(boolean value) {getSharedPreferences("settings",0).edit().putBoolean("auto",value).apply();DataWorker.schedule(MainActivity.this,value);}
         @JavascriptInterface public void apply() {runOnUiThread(()->{if(getIntent().getBooleanExtra("tasks",false)){startActivity(new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));finish();}else web.reload();});}
+        // Called by WebView on a binder thread, so bounded blocking HTTP is safe here.
+        @JavascriptInterface public String captureRequest(String url,String body,String userAgent) {
+            try {
+                java.net.URL target=new java.net.URL(url);
+                java.util.Set<String> allowed=new java.util.HashSet<>(java.util.Arrays.asList("line3-sdk-center-login-sh.biligame.net","line3-s2-bili-fate.bilibiligame.net","line3-s2-ios-fate.bilibiligame.net"));
+                if(!"https".equals(target.getProtocol())||!allowed.contains(target.getHost())||body==null||body.length()>65536)return new JSONObject().put("error","CAPTURE_DESTINATION_REJECTED").toString();
+                java.net.HttpURLConnection connection=(java.net.HttpURLConnection)target.openConnection();
+                connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(15000);connection.setReadTimeout(30000);connection.setRequestMethod("POST");connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type","application/x-www-form-urlencoded");connection.setRequestProperty("X-Unity-Version","2019.4.40f1");
+                connection.setRequestProperty("User-Agent",userAgent==null||userAgent.length()>300?"Mozilla/5.0 BSGameSDK":userAgent);
+                try(OutputStream output=connection.getOutputStream()){output.write(body.getBytes(StandardCharsets.UTF_8));}
+                int status=connection.getResponseCode();InputStream input=status>=400?connection.getErrorStream():connection.getInputStream();
+                ByteArrayOutputStream buffer=new ByteArrayOutputStream();if(input!=null)try(InputStream stream=input){byte[] chunk=new byte[16384];int count;while((count=stream.read(chunk))>=0){if(buffer.size()+count>64*1024*1024)return new JSONObject().put("error","CAPTURE_RESPONSE_TOO_LARGE").toString();buffer.write(chunk,0,count);}}
+                connection.disconnect();
+                return new JSONObject().put("status",status).put("body",android.util.Base64.encodeToString(buffer.toByteArray(),android.util.Base64.NO_WRAP)).toString();
+            } catch(Exception error) { return "{\"error\":\"CAPTURE_REQUEST_FAILED\"}"; }
+        }
+        @JavascriptInterface public void openCapturePage(String url) {
+            if(url==null||!url.startsWith("https://game.bilibili.com/sdk/scanH5/"))return;
+            runOnUiThread(()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));
+        }
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);

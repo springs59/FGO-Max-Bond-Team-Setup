@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
   softwareCommand: action => ipcRenderer.invoke('native-software-command',action),
   softwareAuto: value => ipcRenderer.invoke('native-software-auto',Boolean(value)),
   captureRequest: payload => ipcRenderer.invoke('native-capture-http',payload),
+  openCapturePage: url => ipcRenderer.invoke('native-open-capture',url),
 })

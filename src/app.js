@@ -61,6 +61,7 @@ import { accountGrandIds } from './solver/grand-policy.js'
 import { loadAccountProfiles, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
 import { putRawCapture, getRawCapture, deleteRawCapture } from './account-raw-store.js'
 import { openAccountReportDialog } from './ui/account-report.js'
+import { openCaptureDialog } from './ui/capture-dialog.js'
 import { isNative, get as nativeGet, put as nativePut } from '../native/shared/store.js'
 import { accountProjectionKey, regionCacheKey } from '../native/shared/precompute.js'
 import {
@@ -2827,6 +2828,7 @@ function render() {
           <div class="tool-menu-panel">
             <label class="file">打开队伍档案<input id="teamReportFile" type="file" accept=".html,.json,.jsonl" /></label>
             <button id="accountReportOpen" type="button">账号纪念册</button>
+            <button id="captureOpen" type="button">国服在线抓包</button>
             <button id="queryLibraryOpen" type="button">方案库</button>
             <button id="formationReview" type="button" ${state.data.regionReady ? '' : 'disabled'}>配队求解器与曲线</button>
             <button id="reset" type="button">重置</button>
@@ -3563,6 +3565,20 @@ function bind(app) {
         return { account: state.account, rawRecord: record }
       },
       onDeleteRaw: async () => { if (profile?.id) await deleteRawCapture(profile.id) },
+    })
+  })
+  document.getElementById('captureOpen')?.addEventListener('click', async () => {
+    if (state.region !== REGION_CN) {
+      await openCaptureDialog({ requireCN: true })
+      return
+    }
+    await openCaptureDialog({
+      onRaw: async ({ raw, server }) => {
+        const file = new File([raw], `fgo-cn-${server}-toplogin-${Date.now()}.raw.php`, { type: 'application/octet-stream' })
+        await importAccountFile(file)
+        if (!state.accountProfileId) throw new Error(state.data.error || '原始回包已获取，但账号导入失败')
+        render()
+      },
     })
   })
   document.getElementById('formationReview')?.addEventListener('click', async event => {

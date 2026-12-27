@@ -2362,3 +2362,22 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
   .quest-filter-fold > summary span { display: none; }
   .team-export-fold { padding-left: 12px; padding-right: 12px; }
 }
+
+.capture-dialog { width: min(560px, calc(100vw - 28px)); max-height: 90dvh; padding: 0; border: 1px solid #cfdced; border-radius: 16px; color: #1e334c; background: #fff; overflow: hidden; box-shadow: 0 22px 64px rgb(15 35 62 / 30%); }
+.capture-dialog::backdrop { background: rgb(9 20 37 / 58%); }
+.capture-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #d6e2ef; }
+.capture-kicker { display: block; color: #3970bd; font: 700 11px/1.3 Arial, sans-serif; letter-spacing: .16em; }
+.capture-head h2 { margin: 2px 0 0; color: #193857; font-size: 22px; line-height: 1.25; }
+.capture-head button, .capture-row button, .capture-progress button { min-height: 38px; padding: 7px 12px; border: 1px solid #c8d6e8; border-radius: 8px; background: #fff; color: #24425f; font: inherit; font-size: 13px; cursor: pointer; }
+.capture-body { padding: 18px 20px 22px; }
+.capture-note, .capture-hint { margin: 0 0 14px; color: #61788f; font-size: 13px; line-height: 1.75; }
+.capture-hint { margin: 14px 0 0; }
+.capture-row { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.capture-row label { display: grid; gap: 5px; flex: 1 1 170px; color: #526d89; font-size: 12px; }
+.capture-row select { min-height: 38px; padding: 6px 8px; border: 1px solid #c8d6e8; border-radius: 8px; background: #fff; color: #1e334c; font: inherit; }
+.capture-row button.primary { flex: 1 1 170px; border-color: #265db6; background: #2d66c2; color: #fff; font-weight: 700; }
+.capture-row button:disabled { cursor: wait; opacity: .62; }
+.capture-progress { margin-top: 16px; padding: 12px; border: 1px solid #d2e1f0; border-radius: 10px; background: #f3f8fe; }
+.capture-progress p { margin: 0 0 9px; color: #244f83; font-size: 14px; line-height: 1.6; }
+.capture-error { min-height: 0; margin: 12px 0 0; color: #a3312d; font-size: 13px; line-height: 1.65; }
+@media (max-width: 640px) { .capture-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); } .capture-head { padding: 13px 15px; } .capture-body { padding: 15px 15px 18px; } }
