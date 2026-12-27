@@ -72,6 +72,7 @@ import {
 } from './user-data.js?v=appearance-multi49'
 import { assistCandidates, filterRecommendBySupportCe, formUnlocked, servantBondForms, servantFormGroups } from './recommend.js'
 import { renderDetailPanel } from './ui/detail-panel.js'
+import { recommendErrorView } from './ui/error-diagnostics.js'
 import { renderQuestBonusHtml } from './ui/quest-bonus.js'
 import { queryConditionKey, queryContext, searchStatusLabel } from './ui/query-context.js'
 import { layoutMode } from './ui/responsive-layout.js'
@@ -1965,10 +1966,38 @@ async function usePlannerLibrary(){
   await applyRecommendPlan(plans[0],plans,0)
   state.workspaceView='results';render()
 }
+function recommendErrorHtml(rec) {
+  const quest = currentQuestPayload()
+  const rules = questPartyRules(quest)
+  let pins = []
+  try { pins = collectSlotPins() } catch {}
+  const model = recommendErrorView(rec && rec.error, {
+    quest, partyRules: rules, mode: state.mode,
+    account: state.mode === 'account' ? state.account : null,
+    costLimit: parseBase(state.costLimit), costLocked: state.costLocked,
+    allowSupport: state.allowSupport,
+    lockedCount: (state.lockIds || []).length, preferredCount: (state.preferIds || []).length,
+    pinnedSlotCount: pins.length, pinnedCeCount: (state.pinCes || []).length,
+    stack: rec && rec.errorDetail && rec.errorDetail.stack,
+  })
+  const facts = model.facts.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('')
+  const hints = model.hints.map((line) => `<li>${esc(line)}</li>`).join('')
+  return `<div class="case error recommend-error" role="alert">
+    <div class="recommend-error-title"><strong>${esc(model.title)}</strong></div>
+    <p class="recommend-error-message">${esc(model.summary)}</p>
+    ${hints ? `<div class="recommend-error-hints"><strong>可以这样处理</strong><ul>${hints}</ul></div>` : ''}
+    <details class="recommend-error-details" open><summary>诊断详情</summary>
+      <dl class="recommend-error-facts">${facts}</dl>
+      ${model.stack ? `<pre class="recommend-error-stack">${esc(model.stack)}</pre>` : ''}
+      <button type="button" class="chip" data-copy-recommend-error>复制诊断</button>
+    </details>
+  </div>`
+}
+
 function recommendPanel(slots) {
   const rec = state.recommend
   if (!rec) return ''
-  if (!rec.ok) return `<div class="case error">${esc(rec.error)}</div>${scoreTeamResultsHtml(rec.scoreTeamResults)}${recAssistList(rec)}`
+  if (!rec.ok) return `${recommendErrorHtml(rec)}${scoreTeamResultsHtml(rec.scoreTeamResults)}${recAssistList(rec)}`
   const alts = recAltList(rec)
   return `<section class="recommend">
     ${rec.grandRecommendation?`<p class="case">${esc(rec.grandRecommendation.text)}</p>`:''}
@@ -2442,12 +2471,13 @@ async function onRecWorkerMessage(event) {
   state.recBusy = false
   state.solverProgress = null
   if (!msg.ok) {
-    state.recommend = { ok: false, error: msg.error || '求解失败' }
+    state.recommend = { ok: false, error: msg.error || '求解失败', errorDetail: msg.errorDetail || null }
     render()
     return
   }
   applySolverPayload(msg.result).catch((err) => {
-    state.recommend = { ok: false, error: String((err && err.message) || err || '求解失败') }
+    state.recommend = { ok: false, error: String((err && err.message) || err || '求解失败'),
+      errorDetail: err && err.stack ? { name: err.name || 'Error', message: String(err.message || ''), stack: String(err.stack).split('\n').slice(0, 16).join('\n') } : null }
     render()
   })
 }
@@ -2463,11 +2493,14 @@ function ensureRecWorker() {
     state.recommend = { ok: false, error: '后台计算结果无法读取，请用系统浏览器打开' }
     render()
   }
-  recWorker.onerror = () => {
+  recWorker.onerror = (event) => {
     if (!state.recBusy) return
     stopRecWorker()
     state.recBusy = false
-    state.recommend = { ok: false, error: '后台计算失败，请用系统浏览器打开' }
+    state.recommend = { ok: false, error: '后台计算失败，请用系统浏览器打开',
+      errorDetail: event && (event.message || event.filename)
+        ? { name: 'WorkerError', message: String(event.message || ''), stack: `${event.filename || ''}:${event.lineno || 0}:${event.colno || 0}` }
+        : null }
     render()
   }
   return recWorker
@@ -2747,7 +2780,7 @@ function render() {
   const front = slots.filter((s) => s.position <= 3)
   const back = slots.filter((s) => s.position > 3)
   const dataLine = state.data.error || state.data.status
-  const recError = state.recommend && !state.recommend.ok ? state.recommend.error : ''
+ const recFailed = state.recommend && !state.recommend.ok ? state.recommend : null
   
   app.innerHTML = `
     <header class="planner-header">
@@ -2777,7 +2810,7 @@ function render() {
       ${[['conditions','设置条件'],['results','推荐结果'],['team','编辑队伍'],['compare','队伍对比']].map(([view,label],index)=>`<button type="button" id="work-tab-${view}" ${state.appearance.layout==='multi'?`role="tab" aria-selected="${state.workspaceView===view}"`:''} aria-controls="work-${view}" data-workspace="${view}"><span>${index+1}</span>${label}${view==='results'?`<i id="score-tab-status">${esc(scoreTeamTabLabel(state.recommend?.scoreTeamResults,state.recBusy,state.recommend?.ok))}</i>`:''}${view==='compare'&&state.comparisonTeams.length?`<i>${state.comparisonTeams.length} 队</i>`:''}</button>`).join('')}
     </nav>
     ${state.data.error ? `<div class="case error" role="alert">${esc(state.data.error)}</div>` : ''}
-    ${recError && state.workspaceView!=='results' ? `<div class="case error" role="alert">${esc(recError)}</div>` : ''}
+ ${recFailed && state.workspaceView!=='results' ? recommendErrorHtml(recFailed) : ''}
     <section class="workspace-panel" id="work-conditions" role="tabpanel" aria-labelledby="work-tab-conditions" ${state.appearance.layout==='multi' && state.workspaceView!=='conditions'?'hidden':''}>
     <div class="workspace-intro"><div><h2>准备你的羁绊队伍</h2><p>选好账号与关卡，再按需要添加出战条件。</p></div><span class="workspace-intro-tag">账号 → 关卡 → 配队</span></div>
     <div class="account-section"><h2 class="section-heading"><span>01</span> 区服与账号</h2>
@@ -4053,6 +4086,17 @@ function bindAccountImportHooks() {
     importAccountText(text)
   })
   document.addEventListener('click', (event) => {
+    const copyError = event.target.closest('[data-copy-recommend-error]')
+    if (copyError) {
+      const box = copyError.closest('.recommend-error')
+      const detail = (box && box.querySelector('.recommend-error-details')?.innerText) || ''
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(detail.trim()).then(() => {
+          copyError.textContent = '已复制'
+        }).catch(() => { copyError.textContent = '复制失败，请手动选择文本' })
+      } else copyError.textContent = '当前浏览器不支持自动复制，请手动选择文本'
+      return
+    }
     if (event.target.closest('[data-detail-close]')) {
       closeDetail()
       return

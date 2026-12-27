@@ -52,6 +52,10 @@ self.onmessage = async (event) => {
     await flushSolverCache()
     self.postMessage({ id, ok: true, type: 'result', result: { kind, value: cloneResult(value) } })
   } catch (err) {
-    self.postMessage({ id, ok: false, type: 'error', error: String((err && err.message) || err || '求解失败') })
+    const message = String((err && err.message) || err || '求解失败')
+    self.postMessage({ id, ok: false, type: 'error', error: message,
+      errorDetail: err && err.stack
+        ? { name: err.name || 'Error', message: String(err.message || message), stack: String(err.stack).split('\n').slice(0, 16).join('\n') }
+        : null })
   }
 }

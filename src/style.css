@@ -2024,3 +2024,14 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 
 .account-grand-info { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
 .account-grand-info p { margin: 6px 0 0; font-size: 13px; line-height: 1.8; }
+
+.recommend-error { display: grid; gap: 8px; }
+.recommend-error-title { font-size: 15px; color: var(--wax); }
+.recommend-error-message { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.recommend-error-hints ul { margin: 4px 0 0; padding-left: 20px; line-height: 1.7; }
+.recommend-error-details { margin-top: 2px; }
+.recommend-error-details summary { cursor: pointer; color: var(--mute); font-size: 13px; }
+.recommend-error-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: 12px; }
+.recommend-error-facts dt { color: var(--mute); }
+.recommend-error-facts dd { margin: 0; overflow-wrap: anywhere; }
+.recommend-error-stack { max-height: 180px; margin: 6px 0; padding: 8px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }

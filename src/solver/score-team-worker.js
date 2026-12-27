@@ -17,6 +17,7 @@ function archiveRecord(plan,record,catalog){
   return {...archivePlan(plan),...(record?{score:record.score}:{}),...(family?.packed.equivalence?{family:{domain:family.domain,packed:family.packed}}:{})}
 }
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0))
+const errorDetailOf=error=>error&&error.stack?{name:error.name||'Error',message:String(error.message||error),stack:String(error.stack).split('\n').slice(0,16).join('\n')}:null
 export function createScoreTeamController({post,createSearch=createScoreTeamSearch,createStore=createScoreTeamStore,yieldTask=pause,now=()=>performance.now()}={}) {
   let current=null,generation=0,pending=null
   function invalidate(job){job.failed=true;job.cancelled=true;job.query.state.complete=false;job.query.state.maximumProven=false}
@@ -95,7 +96,7 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
         if(startedGeneration===generation)post({id,type:'score-complete',ok:true,result:{kind:'bond',value}})
       }catch(error){
         invalidate(cached)
-        if(startedGeneration===generation)post({id,type:'error',ok:false,partial:true,error:String(error.message||error),scoreTeamResults:metadata(cached,{complete:false,maximumProven:false})})
+ if(startedGeneration===generation)post({id,type:'error',ok:false,partial:true,error:String(error.message||error),errorDetail:errorDetailOf(error),scoreTeamResults:metadata(cached,{complete:false,maximumProven:false})})
       }
       return
     }
@@ -151,7 +152,7 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
       if(current===job&&startedGeneration===generation)post({id,type:job.cancelled&&!query.state.complete?'score-stopped':'score-complete',ok:true,result:{kind:'bond',value:await resultPage(job)}})
     }catch(error){
       invalidate(job)
-      if(current===job&&startedGeneration===generation)post({id,type:'error',ok:false,error:String(error.message||error),partial:true,scoreTeamResults:metadata(job,{complete:false,maximumProven:false})})
+ if(current===job&&startedGeneration===generation)post({id,type:'error',ok:false,error:String(error.message||error),errorDetail:errorDetailOf(error),partial:true,scoreTeamResults:metadata(job,{complete:false,maximumProven:false})})
     }
   }
   async function page(msg){
@@ -171,7 +172,7 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
       const value=await resultPage(job,msg)
       if(job.pageToken===token&&current===job)post({id:msg.id,type:'score-page',request:msg.request,ok:true,result:{kind:'bond',value}})
     }
-    catch(error){if(error.name!=='ScorePageRequestError')invalidate(job);post({id:msg.id,type:'score-page',request:msg.request,ok:false,error:String(error.message||error),...(job.failed?{scoreTeamResults:metadata(job)}:{})})}
+ catch(error){if(error.name!=='ScorePageRequestError')invalidate(job);post({id:msg.id,type:'score-page',request:msg.request,ok:false,error:String(error.message||error),errorDetail:errorDetailOf(error),...(job.failed?{scoreTeamResults:metadata(job)}:{})})}
   }
   async function exportTeams(msg){
     const job=current;if(!job||job.id!==msg.id)return
@@ -189,7 +190,7 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
         return {...(r.packed.equivalence?{family:{domain:r.domain,packed:r.packed}}:{}),score:r.score,...archivePlan(plan)}
       }})
       post({id:msg.id,type:'score-export',ok:true,url:URL.createObjectURL(file),name:'FGO-score-teams-'+Date.now()+'.jsonl'})
-    }catch(error){if(error.name!=='ScorePageRequestError')invalidate(job);post({id:msg.id,type:'score-export',ok:false,error:String(error.message||error),...(job.failed?{scoreTeamResults:metadata(job)}:{})})}
+ }catch(error){if(error.name!=='ScorePageRequestError')invalidate(job);post({id:msg.id,type:'score-export',ok:false,error:String(error.message||error),errorDetail:errorDetailOf(error),...(job.failed?{scoreTeamResults:metadata(job)}:{})})}
   }
   async function variant(msg){
     const job=current;if(!job||job.id!==msg.id)return
@@ -230,7 +231,7 @@ export function createScoreTeamController({post,createSearch=createScoreTeamSear
           job.selectedVariant=plan;job.selectedVariantRecord=record
           post({id:msg.id,type:'score-variant',request:msg.request,ok:true,plan:{...plan,scoreFamilyRef:sourceRef},...(pageResult?{pageResult}:{}),ref,mode,checked:cursor.checked});return
         }
-      }catch(error){post({id:msg.id,type:'score-variant',request:msg.request,ok:false,ref,mode,error:String(error.message||error)})}
+ }catch(error){post({id:msg.id,type:'score-variant',request:msg.request,ok:false,ref,mode,error:String(error.message||error),errorDetail:errorDetailOf(error)})}
       finally{if(job.variantRun===token)job.variantRun=null}
     }
     const task=(job.variantTail||Promise.resolve()).then(execute);job.variantTail=task.catch(()=>{});await task
