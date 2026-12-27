@@ -32,6 +32,7 @@ export function* enumerateQuestPartyTeams(d,state){
  const upperEnabled=!state.checkpointOnly&&(d.safeOrdinaryUpper===true||Boolean(d.passiveUpperFor))
  const effects=createScoreEffects(d),rowIndex=new Map(d.rows.map((r,i)=>[r,i]))
  const guidance=state.checkpointOnly?null:createScoreTeamGuidance(d,{effectFor:effects})
+ const rankCache=new Map()
  if(guidance)yield* guidance.prepare()
  if(guidance?.ai)(state.queryState||state).ai=guidance.ai
  const auraMax=[...new Map(d.rows.map(r=>[r.svt.id,r.upperContribution??r.contribution])).values()].sort((a,b)=>b-a).slice(0,6).reduce((n,v)=>n+Math.max(0,v),0)
@@ -119,8 +120,18 @@ export function* enumerateQuestPartyTeams(d,state){
    let knownFlat=0,nonOrdinary=0
    const proofSymmetry=upperEnabled&&state.phase==='optimizing'&&!state.guidanceOnly&&types.every(c=>c.effect.ordinary)
    const assignedTypes=new Int32Array(fields.length).fill(-1),typeIndex=new Map(types.map((c,i)=>[c,i]))
-   const rankedTypes=state.checkpointOnly?types:guidance.rank(types,picked)
-   const rankedSupport=friend?(state.checkpointOnly?supportPool:guidance.rank(supportPool,picked,true)):[]
+   const pickedRows=picked.map(x=>rowIndex.get(x.r))
+   let rankedTypes=types,rankedSupport=friend?supportPool:[]
+   if(!state.checkpointOnly){
+    const rankKey=(friend?'f:':'n:')+[...pickedRows].sort((a,b)=>a-b).join(',')
+    let ranked=rankCache.get(rankKey)
+    if(!ranked){
+     ranked={types:guidance.rank(types,picked),support:friend?guidance.rank(supportPool,picked,true):[]}
+     if(rankCache.size>=2048)rankCache.clear()
+     rankCache.set(rankKey,ranked)
+    }
+    rankedTypes=ranked.types;rankedSupport=ranked.support
+   }
    function* supportEquipment(cost){
     const normal=friend?(friendLock?d.supportCes.filter(c=>c.id===friendLock):(state.checkpointOnly?[null,...rankedSupport]:[...rankedSupport,null])):[null],seen=new Set()
     for(const ce of normal){
@@ -155,7 +166,6 @@ export function* enumerateQuestPartyTeams(d,state){
     remainingHasFree[j]=remainingHasFree[j+1]||(fields[j].field==='reward'?1:0)
    }
    const hasDeferredPins=fields.some(f=>f.pin)||unbound.size>0
-   const pickedRows=picked.map(x=>rowIndex.get(x.r))
    const usefulTypes=new Set()
    for(const c of types)if(usefulScoreEquipment(c.effect,picked,d.base,row=>rowIndex.get(row.r)))usefulTypes.add(c)
    // Fast objective-only path for the common all-ordinary, no-cost, no-pin
@@ -318,6 +328,29 @@ export function* enumerateQuestPartyTeams(d,state){
   function* grands(){
    const eligible=picked.filter(x=>d.grand&&activeSeats.includes(x.p)&&grandEligible(x.r.svt.id))
    if(d.grandRequired){for(const x of eligible)yield* emitEquipment([x.p]);return}
+   // In the proof phase a class bucket may occupy at most one Grand seat;
+   // grandRules is empty here, so extra Grand seats only open optional COST-0
+   // reward slots. Any smaller valid seat subset is dominated by a maximal
+   // subset that has one eligible seat from every represented class bucket.
+   // Enumerating only those maximal sets removes the duplicate per-team work
+   // across all non-maximal subsets. All-settled/tie collection, guidance
+   // samples and rule-constrained Grand boards keep the literal enumeration.
+   if(state.phase==='optimizing'&&state.useBounds!==false&&!state.collectSettled&&
+     !state.checkpointOnly&&!state.guidanceOnly&&!rules.grandRules.length){
+    const byClass=new Map()
+    for(const x of eligible){
+     const cls=classBucketOf(x.r.svt.className)
+     if(!byClass.has(cls))byClass.set(cls,[])
+     byClass.get(cls).push(x)
+    }
+    const buckets=[...byClass.values()]
+    function* maximal(at,seats){
+     if(at===buckets.length){yield* emitEquipment(seats);return}
+     for(const x of buckets[at])yield* maximal(at+1,[...seats,x.p])
+    }
+    yield* maximal(0,[])
+    return
+   }
    function* select(at,seats,classes){
     if(at===eligible.length){
      yield* emitEquipment(seats);return
