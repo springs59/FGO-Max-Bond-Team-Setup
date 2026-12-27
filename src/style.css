@@ -2165,3 +2165,52 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
   .guide-table th, .guide-table td { padding: 8px; }
   .guide-table td:first-child { width: 38%; }
 }
+
+/* Declutter pass: keep routine actions one click away instead of showing every
+   secondary control at once. Rows are still complete: nothing is clipped. */
+.top-actions > button { padding: 8px 12px; min-height: 40px; font-size: 13px; }
+.tool-menu { position: relative; }
+.tool-menu > summary { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--cream); cursor: pointer; font-size: 13px; list-style: none; }
+.tool-menu > summary::-webkit-details-marker, .account-more > summary::-webkit-details-marker, .quest-category-fold > summary::-webkit-details-marker, .quest-filter-fold > summary::-webkit-details-marker { display: none; }
+.tool-menu > summary::after { content: "▾"; color: var(--mute); font-size: 11px; transition: transform .15s; }
+.tool-menu[open] > summary { border-color: var(--gold); background: var(--front); color: var(--gold-2); }
+.tool-menu[open] > summary::after { transform: rotate(180deg); }
+.tool-menu-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 80; display: grid; gap: 6px; width: 240px; max-width: calc(100vw - 24px); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 12px 32px rgb(24 42 65 / 16%); }
+.tool-menu-panel > button, .tool-menu-panel > .file, .tool-menu-panel > a { width: 100%; min-height: 40px; justify-content: flex-start; border-color: transparent; background: transparent; color: var(--cream); text-align: left; white-space: nowrap; }
+.tool-menu-panel > button:hover, .tool-menu-panel > .file:hover, .tool-menu-panel > a:hover { border-color: var(--line); background: var(--panel-2); }
+.tool-menu-panel > .file { border: 1px solid var(--line); background: var(--panel-2); }
+.account-more > summary { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--gold-2); cursor: pointer; font-size: 13px; list-style: none; }
+.account-more > summary::after { content: "▾"; color: var(--mute); font-size: 11px; transition: transform .15s; }
+.account-more[open] { flex-basis: 100%; }
+.account-more[open] > summary { background: var(--front); }
+.account-more[open] > summary::after { transform: rotate(180deg); }
+.account-more-body { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.quest-category-fold, .quest-filter-fold { border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.quest-category-fold > summary, .quest-filter-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.quest-category-fold > summary span, .quest-filter-fold > summary span { color: var(--mute); font-size: 12px; }
+.quest-category-fold > summary strong { color: var(--cream); font-size: 13px; font-weight: 600; }
+.quest-category-fold > summary::after, .quest-filter-fold > summary::after { content: "▾"; margin-left: auto; color: var(--mute); font-size: 11px; transition: transform .15s; }
+.quest-category-fold[open] > summary::after, .quest-filter-fold[open] > summary::after { transform: rotate(180deg); }
+.quest-category-fold .quest-categories { margin-top: 2px; padding: 0 10px 10px; }
+.quest-filter-fold { border-style: dashed; background: transparent; }
+.quest-filter-fold[open] { border-style: solid; background: var(--panel-2); }
+.quest-filter-fold > summary i { padding: 2px 8px; border-radius: 999px; background: var(--front); color: var(--gold-2); font-size: 11px; font-style: normal; }
+.quest-filter-fold .quest-browse-filters { margin-top: 2px; padding: 0 10px 10px; }
+.team-export-fold { margin: 16px 0; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.team-export-fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 8px 0; color: var(--cream); cursor: pointer; font-size: 13px; font-weight: 600; }
+.team-export-fold > summary span { color: var(--mute); font-size: 12px; font-weight: 400; }
+.team-export-fold[open] { padding-bottom: 8px; }
+.team-export-fold .team-export-controls { margin: 8px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.score-notes { margin: 12px 0 16px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.score-notes > summary { min-height: 42px; padding: 10px 0; color: var(--gold-2); cursor: pointer; font-size: 13px; font-weight: 600; }
+.score-notes > p { margin: 0 0 12px; color: var(--mute); font-size: 12px; line-height: 1.8; }
+.comparison-empty { margin: 12px 0 0; color: var(--mute); font-size: 13px; line-height: 1.8; }
+.comparison-help { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--mute); font-size: 13px; }
+.comparison-help > summary { display: flex; align-items: center; min-height: 36px; cursor: pointer; color: var(--mute); font-size: 12px; }
+.comparison-help > p { margin: 4px 0 0; color: var(--mute); font-size: 12px; line-height: 1.8; }
+@media (max-width: 640px) {
+  .top-actions > button, .tool-menu > summary { flex: 0 0 auto; white-space: nowrap; }
+  .account-more-body { width: 100%; }
+  .quest-filter-fold > summary span { display: none; }
+  .team-export-fold { padding-left: 12px; padding-right: 12px; }
+}

@@ -1241,15 +1241,23 @@ function questSelectHtml() {
   const result = browseQuests(list, options)
   const recentKeys = loadRecentQuests(state.region)
   const recent = recentKeys.map(key => list.find(q => questSelectKey(q) === key)).filter(q => q && questWindow(q)[0] !== 'expired' && questWindow(q)[0] !== 'future')
+  const categoryLabel = QUEST_CATEGORIES.find(([key]) => key === options.category)?.[1] || '全部关卡'
+  const extraFiltersActive = Boolean(options.content || options.war || options.scope !== 'live')
   return `<div class="quest-browser">
     <div class="quest-browser-heading"><strong>选择关卡</strong><span>搜名字（跨分类），或先选类别</span></div>
-    <div class="quest-categories" role="group" aria-label="副本分类">${QUEST_CATEGORIES.map(([key, label]) => `<button type="button" data-quest-category="${key}" class="${key === options.category ? 'active' : ''}" aria-pressed="${key === options.category}">${label}</button>`).join('')}</div>
+    <details class="quest-category-fold">
+      <summary><span>分类</span><strong>${esc(categoryLabel)}</strong></summary>
+      <div class="quest-categories" role="group" aria-label="副本分类">${QUEST_CATEGORIES.map(([key, label]) => `<button type="button" data-quest-category="${key}" class="${key === options.category ? 'active' : ''}" aria-pressed="${key === options.category}">${label}</button>`).join('')}</div>
+    </details>
     <div class="quest-search-row"><label class="sr-only" for="questBrowseQuery">搜索关卡</label><input type="search" id="questBrowseQuery" value="${esc(options.query)}" placeholder="搜关卡、章节、地点、羁绊值" autocomplete="off" />${options.query ? '<button type="button" id="questSearchClear" aria-label="清空关卡搜索">清空</button>' : ''}</div>
-    <div class="quest-browse-filters">
-      <label>内容<select id="questBrowseContent">${selectOptions([['farm', '周回 / 可重复'], ['story', '主线剧情'], ['once', '其他一次通关'], ['other', '其他 / 未标注']], options.content, '全部内容')}</select></label>
-      <label>${options.category === 'event' ? '活动' : '章节 / 地区'}<select id="questBrowseWar">${selectOptions(wars.map(war => [war, war]), options.war, '全部章节 / 活动')}</select></label>
-      <label>开放时间<select id="questBrowseScope">${[['live', '时间范围内'], ['all', '含未开放 / 历史']].map(([key, label]) => `<option value="${key}" ${key === options.scope ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-    </div>
+    <details class="quest-filter-fold" ${extraFiltersActive ? 'open' : ''}>
+      <summary>更多筛选<span>内容 · 章节 / 地区 · 开放时间</span>${extraFiltersActive ? '<i>已启用</i>' : ''}</summary>
+      <div class="quest-browse-filters">
+        <label>内容<select id="questBrowseContent">${selectOptions([['farm', '周回 / 可重复'], ['story', '主线剧情'], ['once', '其他一次通关'], ['other', '其他 / 未标注']], options.content, '全部内容')}</select></label>
+        <label>${options.category === 'event' ? '活动' : '章节 / 地区'}<select id="questBrowseWar">${selectOptions(wars.map(war => [war, war]), options.war, '全部章节 / 活动')}</select></label>
+        <label>开放时间<select id="questBrowseScope">${[['live', '时间范围内'], ['all', '含未开放 / 历史']].map(([key, label]) => `<option value="${key}" ${key === options.scope ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+      </div>
+    </details>
     ${!options.query && recent.length ? `<details class="quest-recent"><summary>最近选择 · ${recent.length} 个</summary><div class="quest-results">${recent.map(q => questResultButton(q, true)).join('')}</div></details>` : ''}
     <div class="quest-results-heading"><span role="status">找到 ${result.length} 个关卡${result.length > state.questBrowseLimit ? ` · 显示前 ${state.questBrowseLimit} 个` : ''}</span>${options.query || options.war || options.content || options.category !== 'all' || options.scope !== 'live' ? '<button type="button" id="questBrowseReset">查看全部开放关卡</button>' : ''}</div>
     <div class="quest-results">${result.slice(0, state.questBrowseLimit).map(q => questResultButton(q)).join('') || '<p class="quest-empty">没有符合条件的关卡。试试减少关键词、切换类别，或包含历史关卡。</p>'}</div>
@@ -1917,7 +1925,7 @@ function queryStatsLine(rec) {
 
 const teamReportFormats={}
 function teamExportControls(scope,label='导出队伍'){
-  return `<div class="team-export-controls"><label>${label} <select data-team-export-format="${scope}">${[['html','单文件档案 HTML（离线直接看）'],['png',scope==='comparison'?'图片 PNG（全部队伍长图）':'图片 PNG（当前一队）'],['pdf','PDF'],['docx','Word DOCX（可编辑）'],['json','队伍数据 JSON（可重新打开）']].map(([value,text])=>`<option value="${value}" ${value===(teamReportFormats[scope]||'html')?'selected':''}>${text}</option>`).join('')}</select></label><button type="button" data-team-export="${scope}">导出</button><button type="button" data-team-library-save="${scope}">存入方案库</button><span data-team-export-status="${scope}" role="status"></span></div>`
+  return `<details class="team-export-fold"><summary>${esc(label)}<span>HTML · PNG · PDF · DOCX · JSON · 方案库</span></summary><div class="team-export-controls"><label>导出格式 <select data-team-export-format="${scope}">${[['html','单文件档案 HTML（离线直接看）'],['png',scope==='comparison'?'图片 PNG（全部队伍长图）':'图片 PNG（当前一队）'],['pdf','PDF'],['docx','Word DOCX（可编辑）'],['json','队伍数据 JSON（可重新打开）']].map(([value,text])=>`<option value="${value}" ${value===(teamReportFormats[scope]||'html')?'selected':''}>${text}</option>`).join('')}</select></label><button type="button" data-team-export="${scope}">导出</button><button type="button" data-team-library-save="${scope}">存入方案库</button><span data-team-export-status="${scope}" role="status"></span></div></details>`
 }
 
 function currentReportContext(context=currentQueryContext()){
@@ -2791,18 +2799,19 @@ function render() {
 
       </div>
       <div class="top-actions" aria-label="工具与设置">
-        <div class="toolbar-group"><span class="toolbar-label">方案工具</span><div class="toolbar-items">
-        <label class="file">打开队伍档案<input id="teamReportFile" type="file" accept=".html,.json,.jsonl" /></label>
-        <button id="queryLibraryOpen" type="button">方案库</button>
-        <button id="formationReview" type="button" ${state.data.regionReady ? '' : 'disabled'}>配队求解器与曲线</button>
-        </div></div>
-        <div class="toolbar-group"><span class="toolbar-label">偏好与帮助</span><div class="toolbar-items">
-        <button id="appearanceToggle" type="button" aria-expanded="${state.appearanceOpen}">界面设置</button>
-        <button id="reset" type="button">重置</button>
         <button id="sample" type="button">样例</button>
         <button id="manualOpen" type="button">说明书</button>
-        <a class="glossary-link" href="./glossary.html">名词</a>
-        </div></div>
+        <button id="appearanceToggle" type="button" aria-expanded="${state.appearanceOpen}">界面设置</button>
+        <details class="tool-menu">
+          <summary>更多工具</summary>
+          <div class="tool-menu-panel">
+            <label class="file">打开队伍档案<input id="teamReportFile" type="file" accept=".html,.json,.jsonl" /></label>
+            <button id="queryLibraryOpen" type="button">方案库</button>
+            <button id="formationReview" type="button" ${state.data.regionReady ? '' : 'disabled'}>配队求解器与曲线</button>
+            <button id="reset" type="button">重置</button>
+            <a class="glossary-link" href="./glossary.html">名词</a>
+          </div>
+        </details>
       </div>
     </header>
     ${appearanceSettings()}
@@ -2812,7 +2821,6 @@ function render() {
     ${state.data.error ? `<div class="case error" role="alert">${esc(state.data.error)}</div>` : ''}
  ${recFailed && state.workspaceView!=='results' ? recommendErrorHtml(recFailed) : ''}
     <section class="workspace-panel" id="work-conditions" role="tabpanel" aria-labelledby="work-tab-conditions" ${state.appearance.layout==='multi' && state.workspaceView!=='conditions'?'hidden':''}>
-    <div class="workspace-intro"><div><h2>准备你的羁绊队伍</h2><p>选好账号与关卡，再按需要添加出战条件。</p></div><span class="workspace-intro-tag">账号 → 关卡 → 配队</span></div>
     <div class="account-section"><h2 class="section-heading"><span>01</span> 区服与账号</h2>
     <section class="account-bar">
       <span class="block-label">区服</span>
@@ -2825,13 +2833,18 @@ function render() {
         <button type="button" id="modeFree" class="${state.mode === 'free' ? 'active' : ''}">自由配队</button>
         <button type="button" id="modeAccount" class="${state.mode === 'account' ? 'active' : ''}">账号库存</button>
         <label class="file">导入新账号<input id="accountFile" type="file" multiple /></label>
-        <label class="file">更新当前账号<input id="accountRefreshFile" type="file" ${state.accountProfileId ? '' : 'disabled'} /></label>
-        <button type="button" id="accountPaste">${state.pasteOpen ? '收起粘贴' : '粘贴'}</button>
-        <button type="button" id="accountClear" ${state.accountProfileId ? '' : 'disabled'} title="只删除当前账号，其余账号继续保留">删除当前账号</button>
         <button class="teapot ${state.teapot ? 'active' : ''}" id="teapot">${state.teapot ? '茶壶开' : '茶壶'}</button>
+        <details class="account-more">
+          <summary>更多账号操作</summary>
+          <div class="account-more-body">
+            <label class="file">更新当前账号<input id="accountRefreshFile" type="file" ${state.accountProfileId ? '' : 'disabled'} /></label>
+            <button type="button" id="accountPaste">${state.pasteOpen ? '收起粘贴' : '粘贴'}</button>
+            <button type="button" id="accountClear" ${state.accountProfileId ? '' : 'disabled'} title="只删除当前账号，其余账号继续保留">删除当前账号</button>
+          </div>
+        </details>
       </div>
     </section><div class="account-bar-actions"><label>当前账号 <select id="accountSelect"><option value="">选择本机账号</option>${loadAccountProfiles().profiles.filter(p => p.region === state.region).map(p => `<option value="${esc(p.id)}" ${p.id === state.accountProfileId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>${state.accountProfileId ? `<label>名称 <input id="accountProfileName" maxlength="60" value="${esc(currentAccountProfile(state.region)?.name || '')}"></label><button id="accountRename">保存名称</button>` : ''}</div><p class="account-caption">${esc(accountLine())}</p>${accountGrandInfoHtml()}</div>
-    ${inAppBrowser() ? '<p class="import-hint">若当前内置浏览器只打开相册，可改用系统浏览器，或点「粘贴」导入文件全文。</p>' : ''}
+    ${inAppBrowser() ? '<p class="import-hint">若当前内置浏览器只打开相册，可改用系统浏览器，或展开「更多账号操作」后点「粘贴」导入文件全文。</p>' : ''}
     ${
       state.pasteOpen
         ? `<div class="paste-box">
@@ -4086,6 +4099,10 @@ function bindAccountImportHooks() {
     importAccountText(text)
   })
   document.addEventListener('click', (event) => {
+    const clickedToolMenu = event.target.closest('details.tool-menu')
+    for (const menu of document.querySelectorAll('details.tool-menu[open]')) {
+      if (menu !== clickedToolMenu) menu.open = false
+    }
     const copyError = event.target.closest('[data-copy-recommend-error]')
     if (copyError) {
       const box = copyError.closest('.recommend-error')

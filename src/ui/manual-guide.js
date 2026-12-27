@@ -21,15 +21,15 @@ export const MANUAL_GUIDE_HTML = `
   <ul>
     <li><strong>国服 / 日服：</strong>各自使用独立数据，不会混用。切换区服会清空当前关卡和队伍，并恢复该区服保存的账号与偏好。</li>
     <li><strong>自由配队：</strong>用完整图鉴，适合看理论上限或还没导入账号时试算。<strong>账号库存：</strong>只用你实际持有的从者、灵基和礼装数量。</li>
-    <li><strong>导入账号：</strong>点「导入新账号」、「更新当前账号」或「粘贴」；也可以把文件拖进页面。支持 Chaldea userdata.json 和 login.php / toplogin 完整文本。截图不能识别；账号保存在本机，长期使用请导出备份。</li>
+    <li><strong>导入账号：</strong>点「导入新账号」；「更新当前账号」「粘贴」「删除当前账号」收在「更多账号操作」里。也可以把文件拖进页面。支持 Chaldea userdata.json 和 login.php / toplogin 完整文本。截图不能识别；账号保存在本机，长期使用请导出备份。</li>
     <li><strong>茶壶：</strong>勾选后，最终羁绊单独乘 2。</li>
     <li><strong>按账号锁定：</strong>导入账号后会按御主等级填入 COST 上限；不想限制时取消勾选或清空 COST。</li>
   </ul>
 
   <h3><span>02</span> 关卡与消耗</h3>
   <ul>
-    <li><strong>分类条：</strong>当前限时活动、常驻 / 主线物语、自由本、主线剧情、强化关卡、幕间物语、每日任务、冠位研钻、圣杯战线、英灵传承、进阶关卡、试炼关卡、一次通关、其他关卡、全部关卡。窄屏自动换行，所有分类都会显示。</li>
-    <li><strong>搜索：</strong>可以搜关卡名、章节、地点和羁绊值；搜「追忆」可以找追忆战。右侧「开放时间」默认只看开放中，切「含未开放 / 历史」可以查历史。</li>
+    <li><strong>关卡分类：</strong>点「分类」展开，里面有当前限时活动、常驻 / 主线物语、自由本、主线剧情、强化关卡、幕间物语、每日任务、冠位研钻、圣杯战线、英灵传承、进阶关卡、试炼关卡、一次通关、其他关卡、全部关卡。选完后摘要会显示当前分类。</li>
+    <li><strong>搜索：</strong>可以搜关卡名、章节、地点和羁绊值；搜「追忆」可以找追忆战。点「更多筛选」可以按内容、章节 / 地区和开放时间缩小范围；默认只看开放中，切「含未开放 / 历史」可以查历史。</li>
     <li><strong>选中关卡后：</strong>会自动带入基础羁绊、AP、活动 / 关卡加成和当前规则。没有合适关卡时，可以直接填「基础羁绊」。</li>
     <li><strong>COST 上限：</strong>留空 = 不限；填数字后只保留 COST 不超过上限的队伍。</li>
   </ul>
@@ -69,7 +69,7 @@ export const MANUAL_GUIDE_HTML = `
     <li><strong>同分切换：</strong>「换不同从者组合」「从者不变，只换礼装」「查看其他同分方案（从者 / 礼装 / 站位）」「从头浏览」；浏览时随时可以「停止查找同分方案」。</li>
     <li><strong>助战筛选：</strong>如果出现「已得到配队的助战普通礼装」，选择一个助战礼装只会过滤已经得到的结果；不会改变原搜索的全局最高分和完成状态。</li>
   </ul>
-  <div class="guide-note"><strong>节点数、已计算、剪枝：</strong>这些是搜索进度统计，不是完成百分比。分数或方案组数暂时不变时，搜索仍可能正在排除其他组合；「已搜索节点」增加是正常的。</div>
+  <div class="guide-note"><strong>统计与分组说明：</strong>结果区里的这段说明默认收起，展开可看当前最高分、分组规则和全部已计算的范围。「节点数、已计算、剪枝」是搜索进度统计，不是完成百分比；分数或方案组数暂时不变时，搜索仍可能正在排除其他组合。</div>
   <div class="guide-note guide-note-soft"><strong>补全时发现更高分：</strong>搜索会自动重新证明最高分；之前已经归档的队伍会留在「途中其他队伍」里。</div>
   <div class="guide-note guide-note-soft"><strong>当前最高分只是候选?</strong> 看上面三个进度标记：未显示「证明最高分」时，当前分数是可用的候选结果，不是已经证明的全局最优。</div>
 </section>
@@ -93,21 +93,21 @@ export const MANUAL_GUIDE_HTML = `
 
   <h3>保存和导出</h3>
   <ul>
-    <li>结果或编辑队伍底部选择格式再点导出：<strong>单文件档案 HTML</strong>（离线可看）、<strong>图片 PNG</strong>（当前一队）、<strong>PDF</strong>、<strong>Word DOCX</strong>、<strong>队伍数据 JSON</strong>（可重新打开）。</li>
+    <li>展开结果或编辑队伍里的「保存与导出」，选择格式再点导出：<strong>单文件档案 HTML</strong>（离线可看）、<strong>图片 PNG</strong>（当前一队）、<strong>PDF</strong>、<strong>Word DOCX</strong>、<strong>队伍数据 JSON</strong>（可重新打开）。</li>
     <li><strong>存入方案库：</strong>把当前队伍保存为可复用方案。「方案库」里可以导出、导入并合并、下载预计算方案库和刷新汇总。通用方案只保存成员、灵基、礼装和位置要求；用其他账号调用时会重新按库存和规则核实。</li>
     <li><strong>导出全部已得到队伍（JSONL）：</strong>在「全部已计算」里，搜索完成或停止后可用，导出本次已经算出的全部队伍。</li>
-    <li><strong>打开队伍档案：</strong>顶栏「方案工具」里重新打开保存过的 HTML / JSON / JSONL。</li>
+    <li><strong>打开队伍档案：</strong>顶栏「更多工具」里重新打开保存过的 HTML / JSON / JSONL。</li>
   </ul>
   <div class="guide-note guide-note-soft"><strong>内存保存提示：</strong>如果界面显示当前环境使用内存保存结果，关闭页面前请先导出；刷新或关闭页面不会保留完整结果。</div>
-  <p><strong>配队求解器与曲线：</strong>顶栏「方案工具」里的独立研究工具，可按基础羁绊查看不同编成条件的收益曲线，并把候选送回精确求解器核实。主界面的账号库存、锁定和关卡条件仍以主界面为准。</p>
+  <p><strong>配队求解器与曲线：</strong>顶栏「更多工具」里的独立研究工具，可按基础羁绊查看不同编成条件的收益曲线，并把候选送回精确求解器核实。主界面的账号库存、锁定和关卡条件仍以主界面为准。</p>
 </section>
 
 <section class="guide-section" id="guide-tools">
   <h2>工具、数据与排错</h2>
   <h3>顶栏工具</h3>
   <ul>
-    <li><strong>方案工具：</strong>打开队伍档案、方案库、配队求解器与曲线。</li>
-    <li><strong>偏好与帮助：</strong>界面设置、重置、样例、说明书、名词。</li>
+    <li><strong>顶栏常用入口：</strong>样例、说明书、界面设置。「样例」填入演示条件；「说明书」就是本页。</li>
+    <li><strong>更多工具：</strong>打开队伍档案、方案库、配队求解器与曲线、重置、名词。点开菜单即可使用；点空白处会收起。</li>
     <li><strong>界面设置：</strong>可选主题、页面布局、强调色 / 背景色和背景图片。设置保存在本机。</li>
   </ul>
 

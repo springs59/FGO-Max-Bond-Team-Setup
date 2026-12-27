@@ -27,21 +27,24 @@ export function scoreTeamResultsHtml(info) {
   const allCount=filtered?info.matchingAllCount:info.allCount??((info.bestCount||0)+(info.otherCount||0))
   const kind=info.kind||'best',count=kind==='all'?allCount:kind==='best'?bestCount:otherCount,offset=info.offset||0,size=info.pageSize||64
   const score=Number.isFinite(info.bestScore)?info.bestScore:'尚无',unit=info.grouped?'组':'套',bucketHtml=scoreBucketOverviewHtml(info)
+  const secondaryNotes=[
+    !info.complete&&!info.stopped&&!info.stopping?'<p>分数或方案组数不变时，搜索仍可能在排除其他组合；节点数增加表示计算仍在推进。总搜索量未知，暂不显示完成百分比。</p>':'',
+    `<p>当前最高${info.primary==='preferBond'?'主练羁绊':'总羁绊'}：${score}。${info.grouped?'等效从者、形态、礼装与无关换位合并为一组，保留替换选项；不同 COST 和有效加成仍分别保留。':'同分队伍保留不同 COST、角色、形态、礼装满破状态和站位；完全相同的礼装副本不重复计数。'}</p>`,
+    filtered?`<p>正在筛选已得配队：助战普通礼装 ${info.supportCeId||'空栏'}；匹配最高分 ${bestCount||0} ${unit}，途中其他 ${otherCount||0} ${unit}。全局最高分与完成状态仍对应原查询。</p>`:'',
+    `<p>${info.grouped?'每组展示一套可用队伍，组内变化不逐条展开；导出保留替换选项和联动约束。':'分页仅限制单次读取数量，不截断全部同分结果。'}其他队伍只收集搜索途中已计算的合法结果，不穷尽低分队伍。</p>`,
+    info.allComputed?`<p>保留本次搜索完整结算过的所有合法组合，按羁绊分数从高到低分页，包括低于最高分的结果。${bucketHtml?'同分档位可展开查看并跳到该档第一页；':''}等效组合可展开查看；未展开的剪枝分支尚未逐队计算，不计入已计算集合。</p>`:'',
+    info.diskBacked===false?'<p>当前环境使用内存保存结果，关闭页面前请先导出。</p>':'',
+  ].filter(Boolean).join('')
   return `<section id="scoreTeamResults" class="rec-note" aria-label="全部已计算配队">
     <p id="scoreTeamProgress">${scoreTeamProgressText(info)}</p>
     <ol class="score-stages"><li>${Number.isFinite(info.bestScore)?'✓':'…'} 找到合法队伍</li><li>${info.maximumProven?'✓':'…'} 证明最高分</li><li>${info.complete?'✓':'…'} 收齐同分方案${info.complete?'':'（未完成）'}</li></ol>
-    ${!info.complete&&!info.stopped&&!info.stopping?'<p>分数或方案组数不变时，搜索仍可能在排除其他组合；节点数增加表示计算仍在推进。总搜索量未知，暂不显示完成百分比。</p>':''}
     ${info.stopped&&!info.complete?`<p class="score-partial-note">以下为停止前已计算出的结果。${info.maximumProven?'最高分已证明，全部同分方案尚未收齐':'当前最高分尚未证明为全局最优，全部同分方案尚未收齐'}；可继续查看、切换和导出已有结果。</p>`:''}
     ${info.recoveries?'<p class="score-recovery-note">补全时发现了更高收益，已自动重新搜索；此前已归档队伍保留在途中其他队伍中。</p>':''}
     ${info.previewOnly?'<p>当前已得到1套可行队伍，尚未登记为合并方案组；下方仍保留该队伍。</p>':''}
-    <p>当前最高${info.primary==='preferBond'?'主练羁绊':'总羁绊'}：${score}。${info.grouped?'等效从者、形态、礼装与无关换位合并为一组，保留替换选项；不同 COST 和有效加成仍分别保留。':'同分队伍保留不同 COST、角色、形态、礼装满破状态和站位；完全相同的礼装副本不重复计数。'}</p>
-    ${filtered?`<p>正在筛选已得配队：助战普通礼装 ${info.supportCeId||'空栏'}；匹配最高分 ${bestCount||0} ${unit}，途中其他 ${otherCount||0} ${unit}。全局最高分与完成状态仍对应原查询。</p>`:''}
     <div class="account-bar-actions">${info.allComputed?`<button data-score-kind="all" ${kind==='all'?'disabled':''}>全部已计算（${allCount||0}）</button>`:''}<button data-score-kind="best" ${kind==='best'||!bestCount?'disabled':''}>最高分${info.grouped?'方案组':'配队'}（${bestCount||0}）</button><button data-score-kind="other" ${kind==='other'||!otherCount?'disabled':''}>途中其他队伍（${otherCount||0}）</button></div>
     ${bucketHtml}
     <div class="account-bar-actions"><button data-score-page="${Math.max(0,offset-size)}" ${offset===0?'disabled':''}>上一页</button><span>第 ${Math.floor(offset/size)+1} 页 · 每页 ${size} ${unit} · 当前类别 ${count||0} ${unit}</span><button data-score-page="${offset+size}" ${offset+size>=(count||0)?'disabled':''}>下一页</button><button data-score-page="${offset}">刷新本页</button></div>
-    <p>${info.grouped?'每组展示一套可用队伍，组内变化不逐条展开；导出保留替换选项和联动约束。':'分页仅限制单次读取数量，不截断全部同分结果。'}其他队伍只收集搜索途中已计算的合法结果，不穷尽低分队伍。</p>
-    ${info.allComputed?`<p>保留本次搜索完整结算过的所有合法组合，按羁绊分数从高到低分页，包括低于最高分的结果。${bucketHtml?'同分档位可展开查看并跳到该档第一页；':''}等效组合可展开查看；未展开的剪枝分支尚未逐队计算，不计入已计算集合。</p>`:''}
-    ${info.diskBacked===false?'<p>当前环境使用内存保存结果，关闭页面前请先导出。</p>':''}
+    <details class="score-notes"><summary>统计与分组说明</summary>${secondaryNotes}</details>
     <button data-score-export ${info.complete||info.stopped?'':'disabled'}>导出全部已得到队伍（JSONL）</button><p id="scoreTeamExportStatus" role="status"></p>
   </section>`
 }
