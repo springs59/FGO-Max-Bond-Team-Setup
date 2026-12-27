@@ -1,5 +1,5 @@
 {
-  "request": "2026-10-26-cross-quest-results-v2.1.25",
+  "request": "2026-12-27-responsive-manual-declutter-v2.1.32",
   "refresh_data": false,
-  "reason": "按用户本轮“并入并发布”授权发布已验证的一页式结果显示修复及跨副本独立保存/批量导出。每队保存自己的关卡、计算条件、冠位前提、礼装与收益，支持单文件 HTML、PDF、Word、JSON 和 PNG 长图。保留此前全部修复，发布 Pages、Windows EXE 和 Android APK。"
+  "reason": "按用户本轮“push上去并构建安装包”要求，发布多屏适配、内置说明书和界面整理，包含强制助战规则修复。复用当前已验证的国服 / 日服快照，不重新刷新数据；验证后发布 Windows 标准 / 无更新 EXE 和已签名 Android APK。"
 }
