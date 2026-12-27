@@ -51,7 +51,8 @@ async function encryptPassword(issue, password) {
   let jwk
   try { const key = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['encrypt']); jwk = await crypto.subtle.exportKey('jwk', key) } catch { throw new Error('密码加密公钥无效') }
   if (!jwk?.n || !jwk?.e) throw new Error('密码加密公钥无效')
-  const modulus = bytesToBig(b64bytes(jwk.n)), exponent = bytesToBig(b64bytes(jwk.e)), payload = new TextEncoder().encode(issue.hash + password)
+  const b64url = (text) => b64bytes(text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - text.length % 4) % 4))
+  const modulus = bytesToBig(b64url(jwk.n)), exponent = bytesToBig(b64url(jwk.e)), payload = new TextEncoder().encode(issue.hash + password)
   const size = Math.ceil(modulus.toString(16).length / 2)
   if (payload.length + 11 > size || size < 128 || size > 512) throw new Error('密码输入无效')
   const padding = new Uint8Array(size - payload.length - 3), random = new Uint8Array(padding.length * 2); let filled = 0
