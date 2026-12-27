@@ -2035,3 +2035,60 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .recommend-error-facts dt { color: var(--mute); }
 .recommend-error-facts dd { margin: 0; overflow-wrap: anywhere; }
 .recommend-error-stack { max-height: 180px; margin: 6px 0; padding: 8px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Responsive workspace pass: keep the same controls and wording, but make
+   the setup page shorter on desktop and keep the primary action reachable on
+   phone, tablet and touch devices. Existing breakpoints above stay intact. */
+@media (min-width: 900px) {
+  .planner-header { align-items: center; gap: 16px; margin-bottom: 16px; }
+  .top-actions { gap: 8px; align-items: center; }
+  .toolbar-group { flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; }
+  .toolbar-label { white-space: nowrap; }
+  .workspace-nav { margin-bottom: 16px; }
+  .workspace-intro { margin-bottom: 12px; }
+  .workspace-intro-tag { display: none; }
+  .account-section { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .8fr); column-gap: 24px; align-items: start; padding: 16px 24px; margin-bottom: 16px; }
+  .account-section > .section-heading { grid-column: 1 / -1; margin-bottom: 8px; }
+  .account-section > .account-bar { grid-column: 1; align-self: start; }
+  .account-section > .account-bar-actions { grid-column: 2; grid-row: 2; align-self: start; padding-top: 0; margin-top: 0; border-top: 0; align-items: flex-start; }
+  .account-section > .account-caption, .account-section > .account-grand-info { grid-column: 1 / -1; }
+  .account-caption { margin-top: 8px; padding-top: 4px; }
+  .account-grand-info { margin-top: 4px; }
+  .rec-setup { gap: 16px; }
+  .planner-side { gap: 12px; }
+}
+@media (max-width: 900px) {
+  .workspace-intro-tag { display: none; }
+  .quest-categories { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-inline: contain; }
+  .quest-categories::-webkit-scrollbar { display: none; }
+  .quest-categories button { flex: 0 0 auto; white-space: nowrap; min-height: 42px; padding: 8px 12px; scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+  body { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(32px, env(safe-area-inset-bottom)); }
+  html { -webkit-text-size-adjust: 100%; }
+  .planner-header { gap: 12px; margin-bottom: 12px; }
+  .brand-kicker { margin-bottom: 4px; }
+  .planner-brand .sub { margin-top: 4px; }
+  .top-actions { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 8px; overflow-x: auto; margin: 0 -2px; padding: 0 0 8px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-inline: contain; }
+  .top-actions::-webkit-scrollbar { display: none; }
+  .toolbar-group { flex: 0 0 auto; display: block; padding: 0; border: 0; background: transparent; scroll-snap-align: start; }
+  .toolbar-label { display: none; }
+  .toolbar-items { flex-wrap: nowrap; gap: 8px; }
+  .toolbar-items button, .toolbar-items .file, .toolbar-items .glossary-link { flex: 0 0 auto; white-space: nowrap; min-height: 42px; background: var(--panel); border: 1px solid var(--line); }
+  .workspace-nav { top: max(4px, env(safe-area-inset-top)); margin-bottom: 16px; }
+  .workspace-nav button { min-height: 62px; }
+  .workspace-intro { margin-bottom: 12px; }
+  .workspace-intro p { margin-top: 3px; }
+  .account-section { margin-bottom: 12px; }
+  .account-bar .account-bar-actions { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; overscroll-behavior-inline: contain; }
+  .account-bar .account-bar-actions::-webkit-scrollbar { display: none; }
+  .account-bar .account-bar-actions > * { flex: 0 0 auto; }
+  .planner-side .rec-go { position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 60; padding: 0; display: flex; flex-direction: column; }
+  .planner-side .rec-go .rec-go-btn { box-shadow: 0 4px 14px rgb(24 42 65 / 16%); }
+  .planner-side .rec-go .rec-busy-hint { order: -1; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  #work-conditions:not([hidden]) { padding-bottom: 76px; }
+}
+@media (hover: none) {
+  button, .file, a.glossary-link, select, summary { touch-action: manipulation; }
+  .quest-result, .rec-plan { -webkit-tap-highlight-color: transparent; }
+}
