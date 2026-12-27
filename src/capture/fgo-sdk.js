@@ -233,9 +233,9 @@ export function createFgoCapture({ profile, server = 'android', request, now = (
       if (code === '0') { const user = authorizedUser(root); passwordSession = null; return { state: 'authorized', user } }
       const challenges = ['200000', '200001', '200005', '200006', '200007']
       if (challenges.includes(code) && !verification) return startCaptcha(code)
-      if (code === '-662' && !passwordSession.refreshed) { passwordSession.refreshed = true; const issue = await sdkLogin('/api/external/issue/cipher/v3', { cipher_type: 'bili_login_rsa' }); passwordSession.cipher = await encryptPassword(issue, password); return this.passwordLogin(account, password, verification) }
+      if (code === '-662' && !passwordSession.refreshed) { passwordSession.refreshed = true; passwordSession.cipher = await encryptPassword(root, password); return this.passwordLogin(account, password, verification) }
       if (code === '60010') { passwordSession = null; return this.passwordLogin(account, password, verification) }
-      throw new Error(root.message || (challenges.includes(code) ? '验证码验证未通过，请重试' : '账号密码登录失败'))
+      throw new Error(`${root.message || (challenges.includes(code) ? '验证码验证未通过，请重试' : '账号密码登录失败')}（code ${code}）`)
     },
   }
 }
