@@ -4,7 +4,10 @@ const {tmpdir}=require('node:os'),path=require('node:path'),{pathToFileURL}=requ
 protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true}}])
 app.whenReady().then(async()=>{
   const folder=await mkdtemp(path.join(tmpdir(),'fgo-report-save-')),root=path.resolve(__dirname,'../site'),origin='app://fgo'
-  const source=await readFile(path.join(__dirname,'main.cjs'),'utf8'),policy=source.match(/h\.set\('Content-Security-Policy',"([^"]+)"\)/)[1]
+  const source=await readFile(path.join(__dirname,'main.cjs'),'utf8')
+  const cspLine=source.split(/\r?\n/).find(line=>line.includes("h.set('Content-Security-Policy'"))
+  const policy=[...cspLine.matchAll(/:"([^"]+)"\)/g)].at(-1)?.[1]
+  assert.ok(policy&&policy.startsWith("default-src 'self'"),'desktop CSP should be discoverable')
   protocol.handle('app',async request=>{
     const url=new URL(request.url)
     if(url.pathname==='/file-test.html')return new Response('<!doctype html><html><body>File export</body></html>',{headers:{'Content-Type':'text/html','Content-Security-Policy':policy}})
