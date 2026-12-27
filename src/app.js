@@ -1317,7 +1317,7 @@ function questPickedLine() {
     ? rules.noSupport ? ' · 无助战，己方最多六人，可锁定空位'
       : rules.supportPolicy === 'system' ? ' · 仅系统助战，固定成员与装备'
       : rules.supportPolicy === 'either' ? ' · 好友 / 可用系统助战'
-      : ' · 好友助战'
+      : ' · 好友助战（可选，可不带）'
     : ''
   return `${state.questName}${ap} · ${type} · ${cls}${baseText}${supportText}`
 }
@@ -1777,7 +1777,7 @@ function recSetup() {
     <div class="planner-side"><div class="planner-block opt-block">
       <h2 class="section-heading"><span>03</span> 配队规则</h2>
       <div class="rec-opts">
-        <label class="check"><input id="allowSupport" type="checkbox" ${state.allowSupport ? 'checked' : ''} ${(questPartyRules(currentQuestPayload()).noSupport || questPartyRules(currentQuestPayload()).requiresSupport) ? 'disabled' : ''} /><span>留助战位</span></label>
+        <label class="check"><input id="allowSupport" type="checkbox" ${state.allowSupport ? 'checked' : ''} ${(questPartyRules(currentQuestPayload()).noSupport || questPartyRules(currentQuestPayload()).requiresSupport) ? 'disabled' : ''} /><span>${questPartyRules(currentQuestPayload()).noSupport ? '无助战（关卡规则）' : questPartyRules(currentQuestPayload()).requiresSupport ? '必须助战（关卡规则）' : questPartyRules(currentQuestPayload()).supportPolicy === 'system' ? '系统助战（关卡固定）' : '允许好友助战（可不带）'}</span></label>
         <label class="check"><input id="bond15Aura" type="checkbox" ${state.bond15Aura ? 'checked' : ''} /><span>梦火光环</span></label>
         ${
           state.solverMode !== 'farm'
@@ -2715,11 +2715,15 @@ function appearanceSettings() {
 }
 
 let renderedConditionKey = null
+let renderedSupportRuleKey = null
 function render() {
   applyAppearance(state.appearance)
   const partyRules = questPartyRules(currentQuestPayload())
-  if (partyRules.noSupport) state.allowSupport = false
-  else if (partyRules.requiresSupport) state.allowSupport = true
+  const supportRuleKey = `${state.questId || ''}:${state.questPhase || ''}:${partyRules.noSupport}:${partyRules.requiresSupport}`
+  if (supportRuleKey !== renderedSupportRuleKey) {
+    renderedSupportRuleKey = supportRuleKey
+    state.allowSupport = !partyRules.noSupport
+  }
   syncGrandSlots()
   const conditionKey = queryConditionKey(state)
   if (renderedConditionKey !== null && conditionKey !== renderedConditionKey) {
