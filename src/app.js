@@ -2828,7 +2828,7 @@ function render() {
           <div class="tool-menu-panel">
             <label class="file">打开队伍档案<input id="teamReportFile" type="file" accept=".html,.json,.jsonl" /></label>
             <button id="accountReportOpen" type="button">账号纪念册</button>
-            <button id="captureOpen" type="button">国服在线抓包</button>
+            ${isNative() ? '<button id="captureOpen" type="button">国服在线抓包</button>' : ''}
             <button id="queryLibraryOpen" type="button">方案库</button>
             <button id="formationReview" type="button" ${state.data.regionReady ? '' : 'disabled'}>配队求解器与曲线</button>
             <button id="reset" type="button">重置</button>
