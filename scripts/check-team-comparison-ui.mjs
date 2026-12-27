@@ -26,6 +26,7 @@ try{
   })
   await page.goto('http://127.0.0.1:5193/index.html')
   await page.locator('#recommendNow').waitFor()
+  await page.locator('.quest-result').first().waitFor()
   await page.locator('details.quest-category-fold').evaluate(el => { el.open = true })
   await page.locator('[data-quest-category="free"]').click()
   await page.locator('[data-quest-result]').first().click()
