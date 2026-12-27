@@ -16,6 +16,8 @@ const CLASS_NAMES = {
 }
 const SUPPORT_CLASSES = ['全阶', '剑士', '弓兵', '枪兵', '骑兵', '术阶', '杀阶', '狂阶', '额外阶']
 const GACHA_TYPES = { 0: '其他', 1: '剧情', 3: '友情点', 4: '活动', 5: '常规', 7: '福袋', 8: '其他' }
+const GACHA_TYPE_LABELS = { stone: '普通圣晶石', chargeStone: '福袋 / 有偿石限定', friendPoint: '友情点' }
+const WELFARE_OBTAINS = new Set(['eventReward', 'clearReward', 'unavailable'])
 const dayInRegion = (timestamp, region) => {
   if (!timestamp) return ''
   try {
@@ -44,7 +46,7 @@ export function configureAccountReportCatalog({ quests = [] } = {}) { questsCach
 
 export function buildAccountReportModel(account, {
   servants = [], ces = [], quests = questsCache, gachaNames = new Map(), questNames = new Map(),
-  itemCatalog = new Map(), equipCatalog = new Map(), commandCodeCatalog = new Map(), gachaCatalog = new Map(), now = Date.now(),
+  itemCatalog = new Map(), equipCatalog = new Map(), commandCodeCatalog = new Map(), gachaCatalog = new Map(), obtainsCatalog = new Map(), now = Date.now(),
 } = {}) {
   const stats = account?.statistics
   if (!stats) return null
@@ -84,10 +86,17 @@ export function buildAccountReportModel(account, {
   const maxClass = Math.max(1, ...classRows.map((row) => row.count))
 
   const ssr = records.filter((row) => servantMap.get(Number(row.id))?.rarity === 5 && ![800100, 2801200].includes(Number(row.id)))
-  const ssrAcquired = sum(ssr, (row) => row.totalGet || 0)
+  const excludedSsr = ssr.filter((row) => {
+    const collectionNo = Number(servantMap.get(Number(row.id))?.collectionNo)
+    const obtains = obtainsCatalog instanceof Map ? obtainsCatalog.get(collectionNo) : obtainsCatalog?.[collectionNo]
+    return Array.isArray(obtains) && obtains.some((value) => WELFARE_OBTAINS.has(value))
+  })
+  const excludedSsrIds = new Set(excludedSsr.map((row) => Number(row.id)))
+  const summonSsr = ssr.filter((row) => !excludedSsrIds.has(Number(row.id)))
+  const ssrAcquired = sum(summonSsr, (row) => row.totalGet || 0)
+  const obtainsReady = obtainsCatalog instanceof Map ? obtainsCatalog.size > 0 : Object.keys(obtainsCatalog || {}).length > 0
   const ssrCurrentNp = sum(ssr, (row) => row.np || 0)
   const pulls = stats.gacha?.totalPulls || 0
-  const rate = pulls > 0 && ssrAcquired > 0 && ssrAcquired <= pulls ? ssrAcquired / pulls * 100 : null
 
   const ceCards = stats.collection.ceCards || []
   const ceRecordsRaw = stats.collection.ceRecords?.length ? stats.collection.ceRecords
@@ -146,20 +155,37 @@ export function buildAccountReportModel(account, {
   const legacyGachaTop = (stats.gacha?.topGachas || []).slice(0, 5).map((row) => ({ ...row, name: gachaName(row.gachaId) }))
   const allGachas = (stats.gacha?.allGachas?.length ? stats.gacha.allGachas : stats.gacha?.topGachas || []).map((row) => {
     const meta = gachaMeta(row.gachaId)
-    return { ...row, name: gachaName(row.gachaId), type: Number(meta.type) || 0, typeLabel: GACHA_TYPES[Number(meta.type)] || '卡池', openedAt: meta.openedAt || null, closedAt: meta.closedAt || null }
+    const rawType = meta.type == null ? '' : String(meta.type)
+    const numericType = Number(rawType)
+    return {
+      ...row, name: gachaName(row.gachaId), type: Number.isFinite(numericType) && rawType !== '' ? numericType : 0,
+      rawType, typeLabel: GACHA_TYPE_LABELS[rawType] || GACHA_TYPES[numericType] || '未加载卡池元数据',
+      openedAt: meta.openedAt || null, closedAt: meta.closedAt || null,
+    }
   })
+  const ordinaryGachas = allGachas.filter((row) => row.rawType !== 'chargeStone' && row.type !== 7)
+  const luckyBagGachas = allGachas.filter((row) => row.rawType === 'chargeStone' || row.type === 7)
   const year = gameYear(now, region)
-  const selectedYear = allGachas.filter((row) => row.openedAt && row.closedAt && row.closedAt - row.openedAt < 365 * 86400 && (new Date((row.openedAt + (region === 'JP' ? 9 : 8) * 3600) * 1000).getUTCFullYear() === year || new Date((row.closedAt + (region === 'JP' ? 9 : 8) * 3600) * 1000).getUTCFullYear() === year))
-  const luckyBagRecords = allGachas.filter((row) => row.type === 7).length
-  const adjustedPulls = pulls - luckyBagRecords
+  const selectedYear = ordinaryGachas.filter((row) => row.openedAt && row.closedAt && row.closedAt - row.openedAt < 365 * 86400 && (new Date((row.openedAt + (region === 'JP' ? 9 : 8) * 3600) * 1000).getUTCFullYear() === year || new Date((row.closedAt + (region === 'JP' ? 9 : 8) * 3600) * 1000).getUTCFullYear() === year))
+  const luckyBagRecords = luckyBagGachas.length
+  const luckyBagPulls = sum(luckyBagGachas, (row) => row.pulls)
+  const ordinaryPulls = pulls - luckyBagPulls
+  // Chaldea removes the guaranteed pull from each lucky bag and the matching
+  // guaranteed SSR from the numerator; the remaining bag pulls stay in the
+  // comparable denominator. This makes the observed rate honest without
+  // pretending we know which ordinary pulls happened inside a bag.
+  const adjustedPulls = Math.max(0, pulls - luckyBagRecords)
   const ssrBeforeGuarantee = Math.max(0, ssrAcquired)
   const ssrAfterGuarantee = Math.max(0, ssrAcquired - luckyBagRecords)
+  const rate = adjustedPulls > 0 ? ssrAfterGuarantee / adjustedPulls * 100 : null
+  const rateBefore = pulls > 0 ? ssrBeforeGuarantee / pulls * 100 : null
   const gacha = {
-    pulls, friendPulls: stats.gacha?.friendPulls || 0, top: legacyGachaTop, all: allGachas,
+    pulls, friendPulls: stats.gacha?.friendPulls || 0, top: ordinaryGachas.slice(0, 8), all: allGachas,
     year, yearTop: selectedYear.slice().sort((a, b) => b.pulls - a.pulls).slice(0, 8),
-    luckyBagRecords, adjustedPulls, ssrAfterGuarantee,
-    rateBefore: pulls > 0 ? ssrBeforeGuarantee / pulls * 100 : null,
-    rateAfter: adjustedPulls > 0 ? ssrAfterGuarantee / adjustedPulls * 100 : null,
+    luckyBagRecords, luckyBagPulls, ordinaryPulls, luckyBags: luckyBagGachas.slice().sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)),
+    adjustedPulls, ssrAfterGuarantee, ssrBeforeGuarantee,
+    obtainsReady, excludedWelfare: excludedSsr.length, excludedWelfareNames: excludedSsr.map((row) => servantMap.get(Number(row.id))?.name).filter(Boolean),
+    rate, rateAfter: rate, rateBefore,
     drawLogs: stats.gacha?.drawLogs || [],
   }
 
@@ -299,6 +325,13 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
   const resourceCards = m.resources.map((row) => `<div class="ar-resource"><span class="ar-glyph">${esc(row.glyph)}</span><div><span>${esc(row.label)}</span><strong>${row.stock == null ? '未提供' : esc(fmt(row.stock))}</strong><small>${esc(row.detail)}</small></div></div>`).join('')
   const gachaRows = m.gacha.top.map((row, index) => `<li><span class="ar-list-no">${String(index + 1).padStart(2, '0')}</span><span class="ar-list-name">${esc(row.name || `卡池 #${row.gachaId}`)}</span><strong>${fmt(row.pulls)}<small> 抽</small></strong></li>`).join('') || '<li class="ar-muted">暂无卡池累计记录</li>'
   const gachaYearRows = m.gacha.yearTop.map((row, index) => `<li><span class="ar-list-no">${String(index + 1).padStart(2, '0')}</span><span class="ar-list-name">${esc(row.name)}</span><strong>${fmt(row.pulls)}<small> 抽</small></strong></li>`).join('') || '<li class="ar-muted">当前年份卡池记录需要卡池元数据；已加载后自动显示</li>'
+  const luckyRows = m.gacha.luckyBags.map((row) => `<li><span class="ar-list-name">${esc(row.name)}</span><strong>${fmt(row.pulls)}<small> 抽</small></strong></li>`).join('') || '<li class="ar-muted">未识别到福袋 / 有偿石限定卡池</li>'
+  const ratePercent = m.gacha.rate == null ? 0 : Math.max(0, Math.min(100, m.gacha.rate))
+  const luckyShare = m.gacha.pulls > 0 ? m.gacha.luckyBagPulls / m.gacha.pulls * 100 : 0
+  const rateChart = `<div class="ar-gacha-charts">
+    <div class="ar-chart-card"><div class="ar-donut" style="background:conic-gradient(#2f6dc2 0 ${ratePercent}%, #e7eff8 ${ratePercent}% 100%)"><div><strong>${m.gacha.rate == null ? '—' : m.gacha.rate.toFixed(2) + '%'}</strong><small>五星估算出率</small></div></div><div class="ar-chart-copy"><h4>普通卡池出率</h4><p>${fmt(m.gacha.ssrAfterGuarantee)} 位五星 / ${fmt(m.gacha.adjustedPulls)} 次可比抽数</p><p>已剔除福袋保底 ${fmt(m.gacha.luckyBagRecords)} 位，以及活动赠送 / 通关赠送 / 不可获得五星 ${m.gacha.obtainsReady ? fmt(m.gacha.excludedWelfare) + ' 位' : '尚未加载赠送过滤'}。</p><p>卡池参考：普通池五星基础概率 1%。这里是账户累计记录的估算，不是逐抽精确记录。</p></div></div>
+    <div class="ar-chart-card ar-pull-chart"><h4>抽数构成 <small>包含卡池类型区分</small></h4><div class="ar-stack" role="img" aria-label="普通卡池 ${fmt(m.gacha.ordinaryPulls)} 抽，福袋 ${fmt(m.gacha.luckyBagPulls)} 抽"><i style="width:${(100 - luckyShare).toFixed(3)}%"></i><i style="width:${luckyShare.toFixed(3)}%"></i></div><div class="ar-chart-legend"><span><i class="ordinary"></i>普通卡池 <b>${fmt(m.gacha.ordinaryPulls)}</b> 抽</span><span><i class="lucky"></i>福袋 / 有偿石限定 <b>${fmt(m.gacha.luckyBagPulls)}</b> 抽 · ${fmt(m.gacha.luckyBagRecords)} 次</span></div><p class="ar-chart-note">福袋共抽了 ${fmt(m.gacha.luckyBagPulls)} 抽，其中每次含 1 个保底五星，共 ${fmt(m.gacha.luckyBagRecords)} 位。计算普通池出率时只扣除保底的那 1 抽与对应的保底五星，其余福袋抽数仍留在可比抽数中。</p></div>
+  </div>`
   const favoriteText = m.favorites.length ? m.favorites.map((row) => `${row.role}：${row.name}`).join(' · ') : '未设置单推 / 中意从者'
   const favoriteCards = m.favorites.map((row) => `<div class="ar-favorite"><span>${esc(row.role)}从者</span><strong>${esc(row.name)}</strong><small>${esc(row.rarity)}★ · Lv.${fmt(row.level)} · 宝具 ${row.np} · 羁绊 ${row.bond}${row.grand ? ' · 戴冠' : ''}</small></div>`).join('')
   const supportCards = m.supports.map((deck) => {
@@ -357,17 +390,19 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
         <div class="ar-panel ar-ce-panel"><h4>稀有度分布</h4>${ceBars}</div>
         ${details(`<span>全部概念礼装名册</span><small>${fmt(m.ce.roster.length)} 种 · 点击展开</small>`, table(['礼装', '稀有度', '最高等级', '最高突破', '持有张数'], ceRows), 'ar-roster-fold')}
       </section>
-      <div class="ar-pair">
+      <div class="ar-unpair">
         <section class="ar-section ar-bond" id="ar-bonds">${sectionHead('04', '羁绊记录', 'BONDS')}
           <div class="ar-mini-grid"><div><span>羁绊 10+</span><strong>${fmt(m.bonds.lv10Plus)}<small> 位</small></strong></div><div><span>羁绊 15</span><strong>${fmt(m.bonds.lv15Plus)}<small> 位</small></strong></div><div><span>持有羁绊礼装</span><strong>${fmt(m.bonds.heldCes)}<small> 张</small></strong></div><div><span>可持有种类</span><strong>${fmt(m.bonds.eligible)}<small> / ${fmt(m.bonds.catalog)} 种</small></strong></div></div>
           <h4>羁绊礼装 · 获得年份</h4><div class="ar-years">${yearBars || '<span class="ar-muted">暂无带时间的羁绊礼装记录</span>'}</div>
           <h4>羁绊 10 以上从者 <small>最多显示 20 位</small></h4><ol class="ar-list">${bondTopRows}</ol>
         </section>
         <section class="ar-section ar-summon" id="ar-gacha">${sectionHead('05', '召唤记录', 'SUMMON')}
-          <div class="ar-summon-grid"><div><span>累计抽卡<small>不含友情池</small></span><strong>${fmt(m.gacha.pulls)}<small> 抽</small></strong></div><div><span>五星累计获得<small>按图鉴累计记录</small></span><strong>${fmt(m.ssrAcquired)}<small> 次</small></strong></div><div><span>记录参考出率</span><strong>${m.rate == null ? '—' : m.rate.toFixed(2) + '%'}</strong></div><div><span>友情池累计</span><strong>${fmt(m.gacha.friendPulls)}<small> 抽</small></strong></div><div><span>福袋记录</span><strong>${fmt(m.gacha.luckyBagRecords)}<small> 次</small></strong></div><div><span>扣除福袋后估算出率</span><strong>${m.gacha.rateAfter == null ? '—' : m.gacha.rateAfter.toFixed(2) + '%'}</strong></div></div>
-          <h4>常抽卡池 <small>全部时间</small></h4><ol class="ar-list">${gachaRows}</ol>
-          <h4>${m.gacha.year} 年卡池 <small>按卡池开启或关闭年份</small></h4><ol class="ar-list">${gachaYearRows}</ol>
-          ${details(`<span>历次卡池记录</span><small>${fmt(m.gacha.all.length)} 个卡池 · 点击展开</small>`, table(['卡池', '类型', '累计抽数'], m.gacha.all.map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.typeLabel)}</td><td class="ar-num">${fmt(row.pulls)}</td></tr>`).join('')))}
+          <div class="ar-summon-grid"><div><span>累计抽卡<small>不含友情池</small></span><strong>${fmt(m.gacha.pulls)}<small> 抽</small></strong></div><div><span>普通卡池抽数<small>不含福袋 / 有偿石限定</small></span><strong>${fmt(m.gacha.ordinaryPulls)}<small> 抽</small></strong></div><div><span>福袋召唤<small>有偿石限定</small></span><strong>${fmt(m.gacha.luckyBagRecords)}<small> 次 / ${fmt(m.gacha.luckyBagPulls)} 抽</small></strong></div><div><span>五星累计获得<small>抽卡可计入，不含赠送</small></span><strong>${fmt(m.ssrAcquired)}<small> 次</small></strong></div><div><span>其中福袋保底五星</span><strong>${fmt(m.gacha.luckyBagRecords)}<small> 位</small></strong></div><div><span>普通池估算出率<small>扣保底后</small></span><strong>${m.gacha.rate == null ? '—' : m.gacha.rate.toFixed(2) + '%'}</strong></div><div><span>友情池累计</span><strong>${fmt(m.gacha.friendPulls)}<small> 抽</small></strong></div><div><span>已剔除赠送五星</span><strong>${fmt(m.gacha.excludedWelfare)}<small> 位</small></strong></div></div>
+          ${rateChart}
+          <h4>普通卡池 · 累计抽数排行 <small>不含福袋</small></h4><ol class="ar-list">${gachaRows}</ol>
+          <h4>${m.gacha.year} 年普通卡池 <small>按卡池开启或关闭年份</small></h4><ol class="ar-list">${gachaYearRows}</ol>
+          <div class="ar-two-col ar-gacha-lists"><div><h4>福袋 / 有偿石限定 <small>${fmt(m.gacha.luckyBagRecords)} 次 · ${fmt(m.gacha.luckyBagPulls)} 抽</small></h4><ol class="ar-list">${luckyRows}</ol></div><div><h4>已剔除的赠送 / 不可获得五星 <small>${m.gacha.obtainsReady ? fmt(m.gacha.excludedWelfare) + ' 位' : '尚未加载'}</small></h4><p class="ar-note-text">${m.gacha.excludedWelfare ? esc(m.gacha.excludedWelfareNames.join(' · ')) : m.gacha.obtainsReady ? '这次抓包中没有需要剔除的五星赠送从者。' : '赠送过滤数据加载中，稍后会自动更新。'}</p><p class="ar-footnote">赠送过滤使用 Chaldea 的 obtain 分类：活动赠送 eventReward、通关赠送 clearReward、不可获得 unavailable。</p></div></div>
+          ${details(`<span>历次卡池记录</span><small>${fmt(m.gacha.all.length)} 个卡池 · 含福袋类型 · 点击展开</small>`, table(['卡池', '类型', '累计抽数'], m.gacha.all.map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.typeLabel)}</td><td class="ar-num">${fmt(row.pulls)}</td></tr>`).join('')))}
         </section>
       </div>
       <section class="ar-section" id="ar-resources">${sectionHead('06', '成长资源', 'RESOURCES')}

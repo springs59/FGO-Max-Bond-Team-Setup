@@ -133,4 +133,26 @@ assert.match(html, /数据口径/)
 assert.equal(buildAccountReportModel({ region: 'CN', servants: [] }), null)
 assert.match(accountReportHtml(null), /还没有可生成/)
 
+// Lucky bags are categorized by Atlas gacha type chargeStone (numeric type 7
+// in the game's raw enums). The guaranteed pull and its SSR are removed from
+// their matching bag before estimating the ordinary-pool rate; welfare SSR
+// obtain types are excluded through Chaldea's wiki obtain mapping.
+const gachaModel = buildAccountReportModel(parsed, {
+  servants: servants.map((servant) => servant.id === 100100 ? { ...servant, collectionNo: 2 } : servant),
+  ces,
+  quests: [{ id: 101, phase: 1, name: '测试自由本' }],
+  gachaNames: new Map([[5000001, '福袋'], [5000002, '普通卡池']]),
+  gachaCatalog: new Map([[5000001, { type: 'chargeStone' }], [5000002, { type: 'stone' }]]),
+  obtainsCatalog: new Map([[2, ['eventReward']]]),
+})
+assert.equal(gachaModel.gacha.pulls, 50)
+assert.equal(gachaModel.gacha.ordinaryPulls, 20)
+assert.equal(gachaModel.gacha.luckyBagPulls, 30)
+assert.equal(gachaModel.gacha.luckyBagRecords, 1)
+assert.equal(gachaModel.gacha.excludedWelfare, 1)
+assert.equal(gachaModel.ssrAcquired, 0)
+assert.equal(gachaModel.gacha.top[0].name, '普通卡池')
+assert.equal(gachaModel.gacha.luckyBags[0].name, '福袋')
+assert.match(accountReportHtml(gachaModel), /普通卡池估算出率|普通池估算出率/)
+
 console.log('account-statistics tests passed')

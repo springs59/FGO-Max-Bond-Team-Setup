@@ -25,6 +25,19 @@ async function loadBulk(region, file) {
 export async function loadItemCatalog(region = 'CN') { return loadBulk(region, 'nice_item.json') }
 export async function loadCommandCodeCatalog(region = 'CN') { return loadBulk(region, 'nice_command_code.json') }
 export async function loadGachaCatalog(region = 'CN') { return loadBulk(region, 'nice_gacha.json') }
+let obtainsPromise = null
+export async function loadObtainsCatalog() {
+  if (!obtainsPromise) obtainsPromise = (async () => {
+    const chunks = await Promise.all([1, 2, 3, 4, 5].map((part) => fetchJson(`https://raw.githubusercontent.com/chaldea-center/chaldea-data/main/dist/wiki.servants.${part}.json`, 20000)))
+    const map = new Map()
+    for (const row of chunks.flat()) {
+      const no = Number(row.collectionNo)
+      if (no && Array.isArray(row.obtains)) map.set(no, row.obtains)
+    }
+    return map
+  })().catch(() => new Map())
+  return obtainsPromise
+}
 export async function loadEquipCatalog(ids, region = 'CN') {
   await Promise.allSettled([...new Set(ids.filter(Boolean).map(Number))].map(async (id) => {
     const key = `${region}:${id}`
@@ -74,7 +87,7 @@ export async function openAccountReportDialog({
   let currentAccount = account
   let currentRaw = rawRecord
   let labels = { gachaNames: new Map(), questNames: new Map() }
-  let catalogs = { itemCatalog: new Map(), equipCatalog: new Map(), commandCodeCatalog: new Map(), gachaCatalog: new Map() }
+  let catalogs = { itemCatalog: new Map(), equipCatalog: new Map(), commandCodeCatalog: new Map(), gachaCatalog: new Map(), obtainsCatalog: new Map() }
   let loadingToken = 0
   let model = null
 
@@ -116,6 +129,7 @@ export async function openAccountReportDialog({
       loadEquipCatalog(equipIds, region).then((map) => { if (token === loadingToken) { catalogs.equipCatalog = map; repaint() } }),
       loadItemCatalog(region).then((map) => { if (token === loadingToken) { catalogs.itemCatalog = map; repaint() } }),
       loadCommandCodeCatalog(region).then((map) => { if (token === loadingToken) { catalogs.commandCodeCatalog = map; repaint() } }),
+      loadObtainsCatalog().then((map) => { if (token === loadingToken) { catalogs.obtainsCatalog = map; repaint() } }),
     ]
     await Promise.allSettled(tasks)
   }

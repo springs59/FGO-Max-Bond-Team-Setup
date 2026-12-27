@@ -2451,3 +2451,34 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-resource-details { margin-top: 12px; }
 @media (max-width: 860px) { .ar-three-col { grid-template-columns: 1fr; } .ar-grand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ar-support-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .ar-nav { padding: 10px 14px 0; } .ar-nav button { font-size: 11px; } .ar-facts { grid-template-columns: 1fr; gap: 0; } .ar-grand-grid { grid-template-columns: 1fr; } .ar-coin-list { grid-template-columns: 1fr; } .ar-fold-body { max-height: 420px; } .ar-table { font-size: 11px; } .ar-table th, .ar-table td { padding: 7px 8px; } }
+/* Gacha rate: separate lucky-bag pulls and show the estimate visually. */
+.ar-gacha-charts { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; margin: 12px 0; }
+.ar-chart-card { min-width: 0; padding: 14px 16px; border: 1px solid #d4e1ee; border-radius: 14px; background: #fff; }
+.ar-donut { position: relative; display: grid; place-items: center; width: 118px; height: 118px; flex: 0 0 auto; border-radius: 50%; }
+.ar-donut::after { content: ''; position: absolute; inset: 13px; border-radius: 50%; background: #fff; }
+.ar-donut > div { position: relative; z-index: 1; display: grid; gap: 2px; text-align: center; }
+.ar-donut strong { color: #1b4575; font: 800 23px/1.1 Arial, sans-serif; }
+.ar-donut small { color: #778da5; font-size: 10px; }
+.ar-chart-card:not(.ar-pull-chart) { display: flex; align-items: center; gap: 16px; }
+.ar-chart-copy { min-width: 0; }
+.ar-chart-copy h4, .ar-pull-chart h4 { margin: 0 0 6px; color: #2c4866; font-size: 13px; }
+.ar-chart-copy p, .ar-chart-note { margin: 4px 0; color: #6b8198; font-size: 11px; line-height: 1.65; }
+.ar-chart-copy p:first-of-type { color: #2d5686; font-size: 12px; font-weight: 600; }
+.ar-stack { display: flex; height: 22px; margin: 12px 0 8px; overflow: hidden; border-radius: 99px; background: #e7eff8; }
+.ar-stack i { display: block; height: 100%; }
+.ar-stack i:first-child { background: linear-gradient(90deg, #4e8edb, #61b6e5); }
+.ar-stack i:last-child { background: linear-gradient(90deg, #f6b85c, #e6944d); }
+.ar-chart-legend { display: flex; flex-wrap: wrap; gap: 7px 14px; color: #56718d; font-size: 11px; }
+.ar-chart-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 3px; }
+.ar-chart-legend .ordinary { background: #4e8edb; }
+.ar-chart-legend .lucky { background: #e6944d; }
+.ar-chart-legend b { color: #294f7a; font-family: Arial, sans-serif; }
+.ar-gacha-lists { margin-top: 12px; align-items: start; }
+.ar-gacha-lists h4 { margin-top: 0; }
+@media (max-width: 640px) { .ar-gacha-charts { grid-template-columns: 1fr; } .ar-chart-card:not(.ar-pull-chart) { align-items: flex-start; } .ar-donut { width: 100px; height: 100px; } .ar-donut::after { inset: 11px; } .ar-donut strong { font-size: 20px; } }
+.ar-unpair { display: block; }
+.ar-unpair > .ar-section { min-width: 0; }
+.ar-bond .ar-list { columns: 2; column-gap: 26px; }
+.ar-bond .ar-list li { break-inside: avoid; }
+.ar-gacha-charts { grid-template-columns: 1fr 1fr; }
+@media (max-width: 860px) { .ar-bond .ar-list { columns: 1; } }

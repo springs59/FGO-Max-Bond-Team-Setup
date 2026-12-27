@@ -126,22 +126,36 @@ export async function renderAccountReportCanvas(model, { scale = 2 } = {}) {
   y = top + 98 + 26
 
   heading(ctx, 48, y, '04', '羁绊记录', 'BONDS'); heading(ctx, 606, y, '05', '召唤记录', 'SUMMON'); top = y + 28
-  panel(ctx, 48, top, 536, 290); panel(ctx, 606, top, 546, 290)
+  panel(ctx, 48, top, 536, 340); panel(ctx, 606, top, 546, 340)
   const bondFacts = [['羁绊 10+', nfmt(model.bonds.lv10Plus)], ['羁绊 15', nfmt(model.bonds.lv15Plus)], ['持有羁绊礼装', nfmt(model.bonds.heldCes)], ['可持有种类', `${nfmt(model.bonds.eligible)} / ${nfmt(model.bonds.catalog)}`]]
   bondFacts.forEach(([label, value], i) => { const x = 68 + (i % 2) * 250, yy = top + 38 + Math.floor(i / 2) * 55; ctx.fillStyle = '#7b90a8'; ctx.font = font(500, 14); ctx.fillText(label, x, yy); ctx.fillStyle = '#1c406d'; ctx.font = font(700, 27, 'Arial, sans-serif'); ctx.fillText(value, x, yy + 27) })
-  ctx.fillStyle = '#2b4663'; ctx.font = font(700, 16); ctx.fillText('羁绊礼装 · 获得年份', 68, top + 158)
+  ctx.fillStyle = '#2b4663'; ctx.font = font(700, 16); ctx.fillText('羁绊礼装 · 获得年份', 68, top + 172)
   model.bonds.yearRows.slice(-8).forEach((row, i) => {
-    const x = 68 + i * 58, base = top + 264, h = Math.max(5, row.width * 0.72)
+    const x = 68 + i * 58, base = top + 312, h = Math.max(5, row.width * 0.72)
     ctx.fillStyle = '#e3edf8'; round(ctx, x, base - 82, 32, 82, 8); ctx.fill()
     const grad = ctx.createLinearGradient(0, base - h, 0, base); grad.addColorStop(0, '#70c4d8'); grad.addColorStop(1, '#2f6dc0'); ctx.fillStyle = grad; round(ctx, x, base - h, 32, h, 7); ctx.fill()
     ctx.fillStyle = '#344b65'; ctx.font = font(700, 14, 'Arial, sans-serif'); ctx.textAlign = 'center'; ctx.fillText(String(row.count), x + 16, base - h - 6)
     ctx.fillStyle = '#73869c'; ctx.font = font(500, 12, 'Arial, sans-serif'); ctx.fillText(String(row.year), x + 16, base + 18); ctx.textAlign = 'left'
   })
-  const summonFacts = [['累计抽卡（不含友情池）', `${nfmt(model.gacha.pulls)} 抽`], ['五星累计获得（按记录）', `${nfmt(model.ssrAcquired)} 次`], ['记录参考出率', model.rate == null ? '—' : `${model.rate.toFixed(2)}%`], ['友情池累计', `${nfmt(model.gacha.friendPulls)} 抽`], ['福袋记录', `${nfmt(model.gacha.luckyBagRecords)} 次`], ['扣袋后估算出率', model.gacha.rateAfter == null ? '—' : `${model.gacha.rateAfter.toFixed(2)}%`]]
-  summonFacts.forEach(([label, value], i) => { const x = 626 + (i % 2) * 260, yy = top + 38 + Math.floor(i / 2) * 52; ctx.fillStyle = '#667e97'; ctx.font = font(500, 13); ctx.fillText(label, x, yy); ctx.fillStyle = '#1c406d'; ctx.font = font(700, 20, 'Arial, sans-serif'); ctx.fillText(value, x, yy + 25) })
-  ctx.fillStyle = '#2b4663'; ctx.font = font(700, 16); ctx.fillText('常抽卡池（全部时间）', 626, top + 188)
-  model.gacha.top.slice(0, 3).forEach((row, i) => { const yy = top + 219 + i * 24; ctx.fillStyle = '#334c68'; ctx.font = font(500, 14); ctx.fillText(clipped(ctx, row.name, 350), 648, yy); ctx.font = font(700, 14, 'Arial, sans-serif'); ctx.textAlign = 'right'; ctx.fillText(`${nfmt(row.pulls)} 抽`, 1130, yy); ctx.textAlign = 'left' })
-  y = top + 290 + 28
+  const summonFacts = [
+    ['累计抽卡（含福袋/不含友情池）', `${nfmt(model.gacha.pulls)} 抽`], ['普通卡池抽数', `${nfmt(model.gacha.ordinaryPulls)} 抽`],
+    ['福袋 / 有偿石限定', `${nfmt(model.gacha.luckyBagRecords)} 次 · ${nfmt(model.gacha.luckyBagPulls)} 抽`], ['五星累计（剔除赠送）', `${nfmt(model.ssrAcquired)} 位`],
+    ['福袋保底五星', `${nfmt(model.gacha.luckyBagRecords)} 位`], ['普通池估算出率', model.gacha.rate == null ? '—' : `${model.gacha.rate.toFixed(2)}%`],
+    ['已剔除赠送五星', model.gacha.obtainsReady ? `${nfmt(model.gacha.excludedWelfare)} 位` : '加载中'], ['友情池累计', `${nfmt(model.gacha.friendPulls)} 抽`],
+  ]
+  summonFacts.forEach(([label, value], i) => { const x = 626 + (i % 2) * 260, yy = top + 34 + Math.floor(i / 2) * 38; ctx.fillStyle = '#667e97'; ctx.font = font(500, 12); ctx.fillText(label, x, yy); ctx.fillStyle = '#1c406d'; ctx.font = font(700, 18, 'Arial, sans-serif'); ctx.fillText(value, x, yy + 21) })
+  const totalForBar = Math.max(1, model.gacha.pulls), luckyWidth = Math.max(2, Math.round((model.gacha.luckyBagPulls || 0) / totalForBar * 462))
+  round(ctx, 626, top + 184, 500, 18, 9); ctx.fillStyle = '#e7eff8'; ctx.fill()
+  round(ctx, 626, top + 184, Math.max(4, 500 - luckyWidth), 18, 9); ctx.fillStyle = '#4e8edb'; ctx.fill()
+  if (luckyWidth > 0) { round(ctx, 626 + 500 - luckyWidth, top + 184, luckyWidth, 18, 9); ctx.fillStyle = '#e6944d'; ctx.fill() }
+  ctx.fillStyle = '#537391'; ctx.font = font(500, 12)
+  ctx.fillText(`■ 普通卡池 ${nfmt(model.gacha.ordinaryPulls)} 抽`, 626, top + 220)
+  ctx.fillStyle = '#b37430'; ctx.fillText(`■ 福袋 ${nfmt(model.gacha.luckyBagPulls)} 抽（${nfmt(model.gacha.luckyBagRecords)} 次）`, 866, top + 220)
+  ctx.fillStyle = '#7c91a9'; ctx.font = font(500, 11)
+  ctx.fillText('可比抽数 = 总抽数 − 福袋保底 1 抽/次；估算出率同时扣除对应保底五星。', 626, top + 240)
+  ctx.fillStyle = '#2b4663'; ctx.font = font(700, 15); ctx.fillText('普通卡池 · 常抽排行', 626, top + 263)
+  model.gacha.top.slice(0, 2).forEach((row, i) => { const yy = top + 287 + i * 23; ctx.fillStyle = '#334c68'; ctx.font = font(500, 13); ctx.fillText(clipped(ctx, row.name, 360), 642, yy); ctx.font = font(700, 13, 'Arial, sans-serif'); ctx.textAlign = 'right'; ctx.fillText(`${nfmt(row.pulls)} 抽`, 1130, yy); ctx.textAlign = 'left' })
+  y = top + 340 + 28
 
   // 06 resources + 07 equip/CC
   heading(ctx, 48, y, '06', '成长资源', 'RESOURCES'); top = y + 28
