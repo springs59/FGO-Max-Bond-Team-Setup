@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
-const server = spawn('python3', ['-m', 'http.server', '5178', '--bind', '127.0.0.1'], { stdio: 'ignore' })
+const server = spawn('python3', ['-m', 'http.server', '5212', '--bind', '127.0.0.1'], { stdio: 'ignore' })
 let browser
 const errors = []
 try {
   for (let i = 0; i < 60; i++) {
-    try { if ((await fetch('http://127.0.0.1:5178/index.html')).ok) break } catch {}
+    try { if ((await fetch('http://127.0.0.1:5212/index.html')).ok) break } catch {}
     await new Promise(resolve => setTimeout(resolve, 100))
   }
   browser = await chromium.launch({ executablePath: process.env.FGO_BROWSER_EXECUTABLE || undefined })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.on('pageerror', error => errors.push(error.message))
   await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort())
-  await page.goto('http://127.0.0.1:5178/index.html')
+  await page.goto('http://127.0.0.1:5212/index.html')
   await page.locator('#formationReview:enabled').waitFor({ state: 'attached' })
   async function open() {
     await page.locator('details.tool-menu').evaluate(el => { el.open = true })
@@ -84,7 +84,7 @@ try {
       }))}
     window.fgoFormationReviewContext.bundles.CN.quests.push(q)
   })
-  await page.frames().find(f=>f.url().endsWith('/formation.html')).goto('http://127.0.0.1:5178/formation.html')
+  await page.frames().find(f=>f.url().endsWith('/formation.html')).goto('http://127.0.0.1:5212/formation.html')
   await frame.locator('#summary').filter({hasText:'基本编队'}).waitFor()
   await frame.locator('#family').selectOption('special')
   // Live catalogs can contain many multi-guest templates. Select the injected
