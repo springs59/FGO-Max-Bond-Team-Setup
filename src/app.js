@@ -59,6 +59,8 @@ import {
 import { BOND15_LV, accountCeOf, accountServantOf, defaultBondCap, parseAccountProfilesFile, resolvedBondCap } from './account.js'
 import { accountGrandIds } from './solver/grand-policy.js'
 import { loadAccountProfiles, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
+import { putRawCapture, getRawCapture, deleteRawCapture } from './account-raw-store.js'
+import { openAccountReportDialog } from './ui/account-report.js'
 import { isNative, get as nativeGet, put as nativePut } from '../native/shared/store.js'
 import { accountProjectionKey, regionCacheKey } from '../native/shared/precompute.js'
 import {
@@ -475,6 +477,18 @@ function isBlockedPickerFile(file) {
   return /\.(png|jpe?g|gif|webp|heic|heif|bmp|mp4|mov|m4a|mp3)$/i.test(name)
 }
 
+async function rememberRawFile(parsed, bytes, name) {
+  if (!parsed?.ok || state.data.error || parsed.accounts?.length !== 1 || !state.accountProfileId) return false
+  if (parsed.accounts[0].source !== 'dump') return false
+  try {
+    await putRawCapture(state.accountProfileId, { bytes, name })
+    return true
+  } catch (error) {
+    console.warn('原始抓包未能保留', error)
+    return false
+  }
+}
+
 async function importAccountFile(file, profileId = '') {
   if (!file) return
   if (isBlockedPickerFile(file)) {
@@ -486,12 +500,17 @@ async function importAccountFile(file, profileId = '') {
     return
   }
   let parsed
+  let bytes = null
   try {
-    parsed = await parseAccountProfilesFile(new Uint8Array(await file.arrayBuffer()))
+    bytes = new Uint8Array(await file.arrayBuffer())
+    parsed = await parseAccountProfilesFile(bytes)
   } catch {
-    parsed = await parseAccountProfilesFile(await file.text())
+    const text = await file.text()
+    bytes = new TextEncoder().encode(text)
+    parsed = await parseAccountProfilesFile(text)
   }
   try { applyImportedAccount(parsed, profileId) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message }
+  if (parsed.ok && bytes) await rememberRawFile(parsed, bytes, String(file.name || 'capture.raw.php'))
   if (!parsed.ok && inAppBrowser()) {
     state.data.error = `${parsed.error}。请点右上角用系统浏览器打开，或改用粘贴`
     state.pasteOpen = true
@@ -513,6 +532,7 @@ async function importAccountText(text) {
   }
   const parsed = await parseAccountProfilesFile(raw)
   try { applyImportedAccount(parsed) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message }
+  if (parsed.ok) await rememberRawFile(parsed, new TextEncoder().encode(String(text || '')), 'pasted-capture.raw.php')
   if (parsed.ok) {
     state.pasteOpen = false
     pasteDraft = ''
@@ -2806,6 +2826,7 @@ function render() {
           <summary>更多工具</summary>
           <div class="tool-menu-panel">
             <label class="file">打开队伍档案<input id="teamReportFile" type="file" accept=".html,.json,.jsonl" /></label>
+            <button id="accountReportOpen" type="button">账号纪念册</button>
             <button id="queryLibraryOpen" type="button">方案库</button>
             <button id="formationReview" type="button" ${state.data.regionReady ? '' : 'disabled'}>配队求解器与曲线</button>
             <button id="reset" type="button">重置</button>
@@ -3429,7 +3450,9 @@ function bind(app) {
   document.getElementById('accountSelect').addEventListener('change', event => { if (event.target.value) { activateAccount(event.target.value); render() } })
   document.getElementById('accountRename')?.addEventListener('click', () => { updateAccountProfile(state.accountProfileId, { name: document.getElementById('accountProfileName').value }); syncProfilesForUpdate(); render() })
   document.getElementById('accountClear').addEventListener('click', () => {
+    const removedProfileId = state.accountProfileId
     removeAccountProfile(state.accountProfileId)
+    deleteRawCapture(removedProfileId).catch(() => {})
     stopRecWorker()
     state.account = null
     state.accountProfileId = ''
@@ -3523,6 +3546,25 @@ function bind(app) {
     render()
   })
   document.getElementById('manualOpen')?.addEventListener('click', () => openManual())
+  document.getElementById('accountReportOpen')?.addEventListener('click', async () => {
+    const profile = currentAccountProfile(state.region)
+    let rawRecord = null
+    try { if (profile?.id) rawRecord = await getRawCapture(profile.id) } catch {}
+    await openAccountReportDialog({
+      account: profile?.account || state.account || null,
+      servants: state.data.servants || [], ces: state.data.ces || [], quests: state.data.quests || [],
+      rawRecord,
+      onReparse: async (record) => {
+        const parsed = await parseAccountProfilesFile(record.bytes)
+        if (!parsed.ok) throw new Error(parsed.error || '原始抓包无法解析')
+        applyImportedAccount(parsed, profile?.id || state.accountProfileId)
+        if (state.data.error) throw new Error(state.data.error)
+        render()
+        return { account: state.account, rawRecord: record }
+      },
+      onDeleteRaw: async () => { if (profile?.id) await deleteRawCapture(profile.id) },
+    })
+  })
   document.getElementById('formationReview')?.addEventListener('click', async event => {
     event.currentTarget.disabled = true
     try {

@@ -1,4 +1,5 @@
 import { parseAccountRegion } from './region.js'
+import { buildAccountStatistics } from './account-statistics.js'
 
 export const BOND15_LV = 15
 export const BOND_CAP_MAX = 16
@@ -859,8 +860,10 @@ export function parseAccount(raw) {
   }
 
   const source = sawChaldea ? 'chaldea' : 'dump'
-  return { ok: true, error: '', parserVersion: 2, source, servants: servantList, ces: ceList, masterLv, region: parseAccountRegion(regionRaw),
-    eventState: importedEventState(data), questClears: importedQuestClears(data) }
+  const region = parseAccountRegion(regionRaw)
+  const statistics = source === 'dump' ? buildAccountStatistics(data, { region }) : null
+  return { ok: true, error: '', parserVersion: 2, source, servants: servantList, ces: ceList, masterLv, region,
+    eventState: importedEventState(data), questClears: importedQuestClears(data), statistics }
 }
 
 export async function parseAccountFile(raw) {
