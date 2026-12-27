@@ -142,7 +142,9 @@ export function createFgoCapture({ profile, server = 'android', request, now = (
     let root
     try { root = await decodeGameResponse(raw) } catch (error) { if (preserveRawOnError) return { error, raw }; throw error }
     const row = Array.isArray(root.response) && root.response.length === 1 ? root.response[0] : null
-    if (!row || !['0', '00'].includes(String(row.resCode)) || row.fail || !row.success || typeof row.success !== 'object') {
+    const fail = row?.fail
+    const hasFail = fail != null && fail !== false && fail !== '' && !(typeof fail === 'object' && Object.keys(fail).length === 0)
+    if (!row || !['0', '00'].includes(String(row.resCode)) || hasFail || !row.success || typeof row.success !== 'object') {
       if (preserveRawOnError) return { error: new Error(`游戏登录被拒绝（${row?.resCode ?? '未知'}）`), raw }
       throw new Error(`游戏登录被拒绝（${row?.resCode ?? '未知'}）`)
     }

@@ -26,9 +26,9 @@ const request = async (url, options) => {
   let body
   if (url.includes('/qrcode.login/generate/')) body = { code: 0, data: { ticket: 'ticket-123', redirect_url: 'https://game.bilibili.com/sdk/scanH5/', game_base_id: 49 } }
   else if (url.includes('/qrcode.login/status/')) body = { code: 710000, message: '等待扫码' }
-  else if (url.includes('/logintomembercenter.php')) body = { response: [{ resCode: '00', success: { dateVer: 100, dataVer: 200, rguid: 'guid', rgusk: 'usk' } }] }
-  else if (url.includes('/login.php')) body = { response: [{ resCode: '00', success: { sguid: '123', sgusk: 'secret', nickname: 'n', sgtype: '1', sgtag: '2' } }] }
-  else if (url.includes('ac.php')) body = { response: [{ resCode: '00', success: { raw: 'ok' } }] }
+  else if (url.includes('/logintomembercenter.php')) body = { response: [{ resCode: '00', fail: {}, success: { dateVer: 100, dataVer: 200, rguid: 'guid', rgusk: 'usk' } }] }
+  else if (url.includes('/login.php')) body = { response: [{ resCode: '00', fail: {}, success: { sguid: '123', sgusk: 'secret', nickname: 'n', sgtype: '1', sgtag: '2' } }] }
+  else if (url.includes('ac.php')) body = { response: [{ resCode: '00', fail: {}, success: { raw: 'ok' } }] }
   return { status: 200, body: new TextEncoder().encode(typeof body === 'string' ? body : JSON.stringify(body)) }
 }
 const capture = createFgoCapture({ profile, server: 'ios', request, now: () => 1700000000000 })
@@ -41,7 +41,7 @@ assert.match(calls[0].options.body, /sign=/)
 assert.equal(calls[0].options.headers['Content-Type'], 'application/x-www-form-urlencoded')
 const raw = await capture.captureAfterScan({ uid: '123456789', access_key: 'access', uname: 'master' })
 assert.equal(raw.parseError, '')
-assert.deepEqual(JSON.parse(new TextDecoder().decode(raw.raw)), { response: [{ resCode: '00', success: { raw: 'ok' } }] })
+assert.deepEqual(JSON.parse(new TextDecoder().decode(raw.raw)), { response: [{ resCode: '00', fail: {}, success: { raw: 'ok' } }] })
 assert.equal(calls.filter((call) => call.url.includes('bilibiligame.net')).length, 3)
 assert.equal(calls[2].url.includes('line3-s2-ios-fate'), true)
 assert.throws(() => createFgoCapture({ profile, server: 'jp', request }), /安卓区或 iOS 区/)
