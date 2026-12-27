@@ -43,7 +43,7 @@ export function scoreTeamResultsHtml(info) {
     ${info.previewOnly?'<p>当前已得到1套可行队伍，尚未登记为合并方案组；下方仍保留该队伍。</p>':''}
     <div class="account-bar-actions">${info.allComputed?`<button data-score-kind="all" ${kind==='all'?'disabled':''}>全部已计算（${allCount||0}）</button>`:''}<button data-score-kind="best" ${kind==='best'||!bestCount?'disabled':''}>最高分${info.grouped?'方案组':'配队'}（${bestCount||0}）</button><button data-score-kind="other" ${kind==='other'||!otherCount?'disabled':''}>途中其他队伍（${otherCount||0}）</button></div>
     ${bucketHtml}
-    <div class="account-bar-actions"><button data-score-page="${Math.max(0,offset-size)}" ${offset===0?'disabled':''}>上一页</button><span>第 ${Math.floor(offset/size)+1} 页 · 每页 ${size} ${unit} · 当前类别 ${count||0} ${unit}</span><button data-score-page="${offset+size}" ${offset+size>=(count||0)?'disabled':''}>下一页</button><button data-score-page="${offset}">刷新本页</button></div>
+    <div class="account-bar-actions score-pager"><button data-score-page="${Math.max(0,offset-size)}" ${offset===0?'disabled':''}>上一页</button><span>第 ${Math.floor(offset/size)+1} 页 · 每页 ${size} ${unit} · 当前类别 ${count||0} ${unit}</span><button data-score-page="${offset+size}" ${offset+size>=(count||0)?'disabled':''}>下一页</button><button data-score-page="${offset}">刷新本页</button></div>
     <details class="score-notes"><summary>统计与分组说明</summary>${secondaryNotes}</details>
     <button data-score-export ${info.complete||info.stopped?'':'disabled'}>导出全部已得到队伍（JSONL）</button><p id="scoreTeamExportStatus" role="status"></p>
   </section>`

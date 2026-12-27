@@ -208,7 +208,21 @@ for(const sameClass of [false,true]){
  assert.equal(disabled.requiresSupport,false)
  const bareGrand=questPartyRules({id:83951001,type:'grand',questType:'grand',questClass:'saber'})
  assert.equal(bareGrand.requiresSupport,true,'grand placeholder records without metadata still require support')
- cases++
+  cases++
+}
+// A friend seat is an anonymous placeholder: its class is chosen in game, so an
+// “everyone must match this trait” rule must not make the whole quest infeasible.
+{
+  const eligibleServants=servants.map(s=>({...s,traitIds:[10]}))
+  const q=createScoreTeamSearch({...base,servants:eligibleServants,allowSupport:true,
+    quest:{partyMetadataComplete:true,restrictions:[r('individuality',[10])]}})
+  assert.ok(q.ok,q.error)
+  let plan=null
+  for(const e of q.iterator)if(e.type==='team'||e.type==='best'){plan=q.hydrate(e.record);break}
+  assert.ok(plan,'anonymous friend must not make an otherwise eligible party infeasible')
+  assert.ok(plan.slots.some(s=>s.isSupport&&s.svtId===0))
+  assert.ok(plan.slots.filter(s=>s.filled&&!s.isSupport).every(s=>s.traitIds.includes(10)))
+  cases++
 }
 for(const restriction of [
  r('rarity',[3],'below'),

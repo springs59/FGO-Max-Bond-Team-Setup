@@ -97,6 +97,11 @@ function sourceMatches(row,source){return source==='all'||source==='own'&&!row.i
 export function partyRowAllowed(row,position,rules){
  return rules.seatRules.every(rule=>{
   if(!sourceMatches(row,rule.source))return true
+  // An anonymous friend is a placeholder, not a concrete Servant. When the
+  // quest applies an eligibility rule to everyone, the player can choose a
+  // compatible friend in game; keep that seat open instead of treating the
+  // unknown class/traits as ineligible. Fixed NPCs carry their real traits.
+  if(rule.kind==='eligible'&&row.isSupport&&!row.svtId)return true
   if(rule.kind==='front-only')return !traitMatches(row,rule.values)||rule.seats.includes(position)
   if(rule.kind!=='eligible'||!rule.seats.includes(position))return true
   return traitMatches(row,rule.values)!==Boolean(rule.negate)

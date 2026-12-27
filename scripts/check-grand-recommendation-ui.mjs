@@ -32,6 +32,7 @@ try{
  const required=await fixture('required')
  assert.equal(required.grandRecommendation.requiresSelection,true)
  assert.match(await page.locator('#work-results').innerText(),/需先选择冠位/)
+ await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
  await page.locator('[data-team-export-format="recommend"]').selectOption('json')
  let downloading=page.waitForEvent('download');await page.locator('[data-team-export="recommend"]').click()
  const file=await downloading,report=JSON.parse(await readFile(await file.path(),'utf8'))
@@ -39,6 +40,7 @@ try{
  downloading=page.waitForEvent('download');await page.locator('[data-score-export]').click()
  const archive=await downloading,bytes=await readFile(await archive.path()),rows=bytes.toString().trim().split('\n').map(JSON.parse)
  assert.ok(rows[0].grandSearchScope.includesRecommendations);assert.ok(rows.slice(1).every(r=>r.grandRecommendation?.requiresSelection))
+ await page.locator('details.tool-menu').evaluate(el => { el.open = true })
  await page.locator('#teamReportFile').setInputFiles({name:'grand.jsonl',mimeType:'application/x-ndjson',buffer:bytes})
  await page.locator('.team-report-dialog').waitFor();assert.match(await page.locator('.team-report-dialog').innerText(),/需先选择冠位/)
  await page.locator('[data-report-close]').click()
@@ -50,6 +52,7 @@ try{
  const restricted=await fixture('optional','ineligible');assert.ok(restricted.plans.every(p=>!p.grandRecommendation));
  const missingClass=await fixture('required','other-class');assert.ok(missingClass.grandRecommendation.candidates.some(c=>c.svtId===1));assert.equal(missingClass.scoreTeamResults.grandSearchScope.includesRecommendations,true);
  assert.match(await page.locator('#accountGrandInfo').innerText(),/测试从者2[\s\S]*该职阶没有冠位时才推荐/);
+ await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
  await page.locator('[data-team-export-format="recommend"]').selectOption('json');downloading=page.waitForEvent('download');await page.locator('[data-team-export="recommend"]').click();
  const missingReport=JSON.parse(await readFile(await(await downloading).path(),'utf8'));assert.ok(missingReport.teams[0].grandRecommendation);
  const optionalMissing=await fixture('optional','other-class');assert.ok(optionalMissing.plans.some(p=>p.grandRecommendation));assert.ok(optionalMissing.plans.some(p=>!p.slots.some(s=>s.isGrand)));

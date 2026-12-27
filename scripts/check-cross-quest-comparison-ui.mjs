@@ -90,6 +90,7 @@ try{
  assert.match(await page.locator('.team-comparison').innerText(),/4800/)
  assert.match(await page.locator('.team-comparison').innerText(),/冠位剑/)
  assert.match(await page.locator('.team-comparison').innerText(),/冠位弓/)
+ await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
  for(const format of ['json','html','docx','pdf','png']){
   await page.locator('[data-team-export-format="comparison"]').selectOption(format)
   const downloading=page.waitForEvent('download');await page.locator('[data-team-export="comparison"]').click()
@@ -102,6 +103,7 @@ try{
   }else if(format==='html'||format==='docx'){assert.ok(bytes.includes(Buffer.from('冠位剑')));assert.ok(bytes.includes(Buffer.from('冠位弓')))}
   else if(format==='png'){assert.equal(bytes.readUInt32BE(16),1240);assert.ok(bytes.readUInt32BE(20)>=3508,'Two saved teams export as one complete long PNG')}
  }
+ await page.locator('details.tool-menu').evaluate(el => { el.open = true })
  await page.locator('#teamReportFile').setInputFiles(out+'/mixed.json')
  await page.locator('.team-report-dialog').waitFor();assert.match(await page.locator('.team-report-dialog').innerText(),/冠位剑/);assert.match(await page.locator('.team-report-dialog').innerText(),/冠位弓/)
  await page.locator('[data-report-close]').click()

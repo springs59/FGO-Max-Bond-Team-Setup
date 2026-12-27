@@ -14,8 +14,9 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.route(/https?:\/\/(?!127\.0\.0\.1)/, route => route.abort())
   await page.goto('http://127.0.0.1:5178/index.html')
-  await page.locator('#formationReview:enabled').waitFor()
+  await page.locator('#formationReview:enabled').waitFor({ state: 'attached' })
   async function open() {
+    await page.locator('details.tool-menu').evaluate(el => { el.open = true })
     await page.locator('#formationReview').click()
     const frame = page.frameLocator('.formation-review-dialog iframe')
     await frame.locator('#summary').filter({ hasText: '基本编队' }).waitFor()

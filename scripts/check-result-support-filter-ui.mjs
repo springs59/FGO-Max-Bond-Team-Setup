@@ -54,6 +54,7 @@ try{
  assert.ok(await page.locator('[data-assist-ce="102"]').evaluate(el=>el.classList.contains('active')))
  await page.locator('#scoreAnyVariant').click();await page.waitForFunction(()=>!document.querySelector('#scoreAnyVariant')?.disabled)
  assert.equal(await page.evaluate(()=>window.__supportTest.state.recommend.slots.find(s=>s.isSupport)?.ceId),102)
+ await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
  await page.locator('[data-team-export-format="recommend"]').selectOption('json')
  const saving=page.waitForEvent('download');await page.locator('[data-team-export="recommend"]').click();await(await saving).saveAs(out+'/selected.json')
  const report=JSON.parse(await readFile(out+'/selected.json','utf8'))

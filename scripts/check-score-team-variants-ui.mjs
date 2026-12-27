@@ -51,6 +51,7 @@ try{
   assert.equal(await page.locator('.team-comparison thead th').count(),3)
   assert.ok(await page.locator('.team-comparison .comparison-different').count(),'Different CEs can be compared even with identical members')
   await page.locator('#work-tab-results').click()
+  await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
   await page.locator('[data-team-export-format="recommend"]').selectOption('json')
   const wait=page.waitForEvent('download');await page.locator('[data-team-export="recommend"]').click()
   const saved=await wait;await saved.saveAs(out+'/selected.json')
@@ -62,6 +63,7 @@ try{
   // The full archive can unfold CE alternatives and export the selected one
   // without an account, a new query or a new Worker.
   const workerCount=workers
+  await page.locator('details.tool-menu').evaluate(el => { el.open = true })
   await page.locator('#teamReportFile').setInputFiles(out+'/all.jsonl')
   await page.locator('[data-archive-variant="equipment"]').first().waitFor()
   const first=page.locator('[data-archive-entry]:has([data-archive-variant="equipment"])').first(),names=await first.locator('tbody tr td:nth-child(2)').allTextContents(),equipment=await first.locator('tbody tr td:nth-child(3)').allTextContents()

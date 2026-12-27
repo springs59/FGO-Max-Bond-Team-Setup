@@ -19,10 +19,12 @@ try{
   assert.equal(await page.locator('#teamReportFile').count(),1)
   await page.locator('#work-tab-team').click()
   assert.equal(await page.locator('[data-team-export="current"]').count(),1)
+  await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
   await page.locator('[data-team-export-format="current"]').selectOption('json')
   await page.locator('#work-tab-conditions').click()
   await page.locator('#work-tab-team').click()
   assert.equal(await page.locator('[data-team-export-format="current"]').inputValue(),'json','Export format survives a planner rerender')
+  await page.locator('details.team-export-fold').evaluateAll(details => details.forEach(el => { el.open = true }))
   const currentDownload=page.waitForEvent('download');await page.locator('[data-team-export="current"]').click()
   await(await currentDownload).saveAs(`${out}/current.json`)
   assert.equal(JSON.parse(await readFile(`${out}/current.json`,'utf8')).format,'fgo-team-report')
@@ -48,6 +50,7 @@ try{
   assert.ok(await offline.locator('.report-picture').evaluate(img=>img.naturalWidth>0))
   assert.match(await offline.locator('body').innerText(),/总羁绊 1956/);assert.equal(external,0,'HTML is a single offline file')
   await offline.screenshot({path:`${out}/offline-html.png`,fullPage:true})
+  await page.locator('details.tool-menu').evaluate(el => { el.open = true })
   await page.locator('#teamReportFile').setInputFiles(`${out}/single.html`)
   await page.locator('.team-report-dialog').waitFor();assert.match(await page.locator('.team-report-dialog').innerText(),/1956/)
   await page.locator('[data-report-close]').click()
@@ -78,6 +81,7 @@ assert (p/'single.png').read_bytes().startswith(b'\x89PNG')
   // Streaming read includes both pages and the tail; no search Worker exists
   // in this fresh account-free viewer session.
   const lines=[{format:'fgo-all-score-teams',version:2,bestScore:1956,bestCount:70,complete:false,maximumProven:true},...Array.from({length:70},()=>({classification:'best',total:1956,cost:6,slots:[{position:1,filled:true,svtId:1,label:'归档成员'}]}))]
+  await page.locator('details.tool-menu').evaluate(el => { el.open = true })
   await page.locator('#teamReportFile').setInputFiles({name:'archive.jsonl',mimeType:'application/x-ndjson',buffer:Buffer.from(lines.map(l=>JSON.stringify(l)).join('\n'))})
   await page.locator('.team-report-dialog .saved-team').last().waitFor();assert.equal(await page.locator('.team-report-dialog .saved-team').count(),64)
   await page.locator('[data-archive-next]').click();await page.waitForFunction(()=>document.querySelectorAll('.team-report-dialog .saved-team').length===6)

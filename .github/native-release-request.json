@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-27-responsive-manual-declutter-v2.1.32",
+  "request": "2026-12-27-responsive-manual-declutter-v2.1.33",
   "refresh_data": false,
   "reason": "按用户本轮“push上去并构建安装包”要求，发布多屏适配、内置说明书和界面整理，包含强制助战规则修复。复用当前已验证的国服 / 日服快照，不重新刷新数据；验证后发布 Windows 标准 / 无更新 EXE 和已签名 Android APK。"
 }

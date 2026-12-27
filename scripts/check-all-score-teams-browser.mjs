@@ -35,10 +35,10 @@ try{
  const first=await page.evaluate(()=>window.__scoreTest.state.recommend.scoreTeamResults)
  assert.equal(first.grouped,true);assert.equal(first.bestCount,65);assert.equal(first.diskBacked,true)
  assert.ok(await page.locator('#scoreTeamFamily').count());assert.match(await page.locator('#scoreTeamResults').innerText(),/每页 64 组/)
- await page.locator('[data-score-page="64"]').click()
+ await page.locator('.score-pager [data-score-page="64"]').click()
  await page.waitForFunction(()=>window.__scoreTest.state.recommend.scoreTeamResults.offset===64)
  assert.equal(await page.evaluate(()=>window.__scoreTest.state.recommend.plans.length),first.bestCount-64)
- await page.locator('[data-score-page="0"]').first().click()
+ await page.locator('.score-pager [data-score-page="0"]').click()
  await page.waitForFunction(()=>window.__scoreTest.state.recommend.scoreTeamResults.offset===0)
  await mkdir(output,{recursive:true})
  await page.screenshot({path:output+'/desktop.png',fullPage:true})
@@ -342,6 +342,5 @@ try{
  await page?.screenshot({path:output+'/failure.png',fullPage:true}).catch(()=>{})
  console.log(JSON.stringify(diagnostic));throw error
 }finally{await browser?.close();server.kill('SIGTERM')}
-
 
 
