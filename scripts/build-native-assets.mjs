@@ -28,7 +28,7 @@ await mkdir(dest,{recursive:true})
 for(const name of ['index.html','glossary.html','formation.html','src','generated']) await cp(name,`${dest}/${name}`,{recursive:true,filter:source=>!source.includes('/.atlas-raw')&&!source.includes('/.snapshot-staging')&&!source.endsWith('.test.js')&&!source.includes('generated/quest-matrix')})
 try{await cp('game-protocol.json',`${dest}/game-protocol.json`)}catch(error){if(error.code!=='ENOENT')throw error}
 await mkdir(`${dest}/native`,{recursive:true})
-for(const name of ['tasks.css','host.html'])await cp(`native/${name}`,`${dest}/native/${name}`,{recursive:true})
+for(const name of ['tasks.css','host.html','captcha-frame.html','captcha-frame.js'])await cp(`native/${name}`,`${dest}/native/${name}`,{recursive:true})
 await cp('native/shared',`${dest}/native/shared`,{recursive:true,filter:source=>!noUpdate||!source.endsWith('software-ui.js')})
 let tasks=await readFile('native/tasks.html','utf8')
 if(noUpdate)tasks=tasks.replace(/\s*<section class="card software-update"[\s\S]*?<\/section>/,'').replace(/\s*<script type="module" src="\.\/shared\/software-ui\.js"><\/script>/,'')
