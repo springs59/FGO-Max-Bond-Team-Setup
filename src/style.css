@@ -2083,6 +2083,7 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
   .planner-side .rec-go .rec-go-btn { box-shadow: 0 4px 14px rgb(24 42 65 / 16%); }
   .planner-side .rec-go .rec-busy-hint { order: -1; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
   #work-conditions:not([hidden]) { padding-bottom: 76px; }
+  body:has(#work-conditions:not([hidden]) .rec-go) { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 }
 @media (hover: none) {
   button, .file, a.glossary-link, select, summary { touch-action: manipulation; }
