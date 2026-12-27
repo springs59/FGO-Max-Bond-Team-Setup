@@ -414,7 +414,7 @@ function setRegion(next) {
   applyCatalog()
   applySlotPinsToCards()
   applyModeBonds()
-  if (!browseQuests(browserQuestList(), { category: 'event' }).length) state.questBrowseCategory = 'all'
+  if (!browseQuests(browserQuestList(), { category: 'event', scope: 'live' }).length) state.questBrowseCategory = 'all'
   currentActivityKey = null
   refreshActivityClock()
   if (region === REGION_JP && !state.data.regionBundles.JP) {
@@ -424,7 +424,7 @@ function setRegion(next) {
       applyCatalog()
       applySlotPinsToCards()
       applyModeBonds()
-      if (!browseQuests(browserQuestList(), { category: 'event' }).length) state.questBrowseCategory = 'all'
+      if (!browseQuests(browserQuestList(), { category: 'event', scope: 'live' }).length) state.questBrowseCategory = 'all'
       refreshActivityClock()
       render()
     }).catch(() => {
@@ -4050,7 +4050,7 @@ async function boot() {
       try { state.data.regionBundles.JP = await loadJpSnapshot() } catch { /* no CN fallback */ }
     }
     applyCatalog()
-    if (!browseQuests(browserQuestList(), { category: 'event' }).length) state.questBrowseCategory = 'all'
+    if (!browseQuests(browserQuestList(), { category: 'event', scope: 'live' }).length) state.questBrowseCategory = 'all'
   } catch (err) {
     state.data.error = '图鉴快照载入失败，仍可手填加成。'
   }
