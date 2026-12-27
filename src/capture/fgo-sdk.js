@@ -42,6 +42,24 @@ const md5 = (text) => {
   return [...out].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+const bytesToBig = (bytes) => { let value = 0n; for (const byte of bytes) value = (value << 8n) | BigInt(byte); return value }
+const bigToBytes = (value, length) => { const bytes = new Uint8Array(length); for (let i = length - 1; i >= 0; i--) { bytes[i] = Number(value & 255n); value >>= 8n } return bytes }
+const powMod = (base, exponent, modulus) => { let result = 1n; base %= modulus; while (exponent > 0n) { if (exponent & 1n) result = result * base % modulus; base = base * base % modulus; exponent >>= 1n } return result }
+async function encryptPassword(issue, password) {
+  if (String(issue?.code) !== '0' || typeof issue.cipher_key !== 'string' || typeof issue.hash !== 'string' || issue.cipher_key.length > 4096 || issue.hash.length > 256) throw new Error('密码加密公钥无效')
+  const der = b64bytes(issue.cipher_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')); if (!der) throw new Error('密码加密公钥无效')
+  let jwk
+  try { const key = await crypto.subtle.importKey('spki', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['encrypt']); jwk = await crypto.subtle.exportKey('jwk', key) } catch { throw new Error('密码加密公钥无效') }
+  if (!jwk?.n || !jwk?.e) throw new Error('密码加密公钥无效')
+  const modulus = bytesToBig(b64bytes(jwk.n)), exponent = bytesToBig(b64bytes(jwk.e)), payload = new TextEncoder().encode(issue.hash + password)
+  const size = Math.ceil(modulus.toString(16).length / 2)
+  if (payload.length + 11 > size || size < 128 || size > 512) throw new Error('密码输入无效')
+  const padding = new Uint8Array(size - payload.length - 3), random = new Uint8Array(padding.length * 2); let filled = 0
+  while (filled < padding.length) { crypto.getRandomValues(random); for (const byte of random) { if (byte && filled < padding.length) padding[filled++] = byte } }
+  const block = new Uint8Array(size); block[0] = 0; block[1] = 2; block.set(padding, 2); block[2 + padding.length] = 0; block.set(payload, 3 + padding.length)
+  return btoa(String.fromCharCode(...bigToBytes(powMod(bytesToBig(block), exponent, modulus), size)))
+}
+
 export function validateCaptureProfile(value) {
   if (!value || typeof value !== 'object' || REQUIRED_PROFILE_KEYS.some((key) => !(key in value))) throw new Error('登录协议配置不完整')
   if (!value.sdk_base || typeof value.sdk_base !== 'object' || ['version', 'sdk_key', 'development_code', 'session_prefix'].some((key) => typeof value[key] !== 'string' || !value[key].trim())) throw new Error('登录协议配置不完整')
@@ -129,6 +147,29 @@ export function createFgoCapture({ profile, server = 'android', request, now = (
     }
     return { success: row.success, raw }
   }
+  const sdkLogin = async (path, extra) => {
+    const fields = { ...profile.sdk_base, domain: new URL(FGO_CN_SDK).hostname, timestamp: String(now()), ...extra }
+    fields.sign = md5(Object.keys(fields).sort().map((key) => fields[key]).join('') + profile.sdk_key)
+    const raw = await form(FGO_CN_SDK + path, fields, 'Mozilla/5.0 BSGameSDK')
+    try { return JSON.parse(new TextDecoder().decode(raw)) } catch { throw new Error('官方 SDK 响应无法解析') }
+  }
+  let passwordSession = null
+  const authorizedUser = (root) => {
+    if (String(root.code) !== '0' || !/^\d{1,32}$/.test(String(root.uid ?? '')) || typeof root.access_key !== 'string' || !root.access_key) throw new Error(root.message || '账号密码登录失败')
+    return { uid: String(root.uid), access_key: root.access_key, uname: root.uname || root.username || '', username: root.username || root.uname || '' }
+  }
+  const startCaptcha = async (code) => {
+    let root, type
+    if (code === '200006') { root = await sdkLogin('/api/external/start_captcha/v3', { captcha_category: 'acctAntiFraud' }); type = 'geetest' }
+    else if (['200000', '200001', '200005', '200007'].includes(code)) { root = await sdkLogin('/api/client/start_captcha', { version: '1' }); type = '1' }
+    else throw new Error(root?.message || '需要额外验证，但当前验证类型不受支持')
+    if (String(root.code) !== '0' || String(root.captcha_type) !== type || (type === '1' && String(root.gs) !== '1')) throw new Error(root.message || '当前无法发起验证码验证')
+    const token = type === '1' ? root.gt_user_id : root.ctoken
+    const safe = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 1024 && /^[\x21-\x7e]+$/.test(v)
+    if (!safe(root.gt) || !safe(root.challenge) || !safe(token)) throw new Error('验证码挑战数据无效')
+    passwordSession.challengeCode = code
+    return { state: 'challenge', captchaType: type, gt: root.gt, challenge: root.challenge, ctoken: token }
+  }
 
   return {
     async generateQr() {
@@ -167,6 +208,31 @@ export function createFgoCapture({ profile, server = 'android', request, now = (
       const rawResult = await game(`/rongame_beta/rgfate/60_1001/ac.php?${new URLSearchParams({ _userId: String(login.sguid), _key: 'toplogin' })}`, params, { preserveRawOnError: true })
       if (rawResult.error) return { raw: rawResult.raw, parseError: rawResult.error.message }
       return { raw: rawResult.raw, parseError: '' }
+    },
+    async passwordLogin(account, password, verification = null) {
+      account = String(account || '').trim()
+      if (!account || account.length > 256 || typeof password !== 'string' || !password || password.length > 256) throw new Error('请输入有效的 B 站账号和密码')
+      if (!passwordSession || passwordSession.account !== account) {
+        const issue = await sdkLogin('/api/external/issue/cipher/v3', { cipher_type: 'bili_login_rsa' })
+        if (String(issue.code) !== '0') throw new Error(issue.message || '无法取得密码加密公钥')
+        passwordSession = { account, cipher: await encryptPassword(issue, password), challengeCode: null, refreshed: false }
+      }
+      const fields = { user_id: account, pwd: passwordSession.cipher }
+      if (verification) {
+        const { captchaType, ctoken, challenge, validate, seccode } = verification
+        const safe = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 1024 && /^[\x21-\x7e]+$/.test(v)
+        if (!['geetest', '1'].includes(captchaType) || ![ctoken, challenge, validate, seccode].every(safe)) throw new Error('验证码验证结果不完整')
+        Object.assign(fields, { captcha_type: captchaType, ctoken, challenge, validate, seccode })
+        if (captchaType === '1') fields.gt_user_id = ctoken
+      }
+      const root = await sdkLogin('/api/external/login/v3', fields)
+      const code = String(root.code)
+      if (code === '0') { const user = authorizedUser(root); passwordSession = null; return { state: 'authorized', user } }
+      const challenges = ['200000', '200001', '200005', '200006', '200007']
+      if (challenges.includes(code) && !verification) return startCaptcha(code)
+      if (code === '-662' && !passwordSession.refreshed) { passwordSession.refreshed = true; const issue = await sdkLogin('/api/external/issue/cipher/v3', { cipher_type: 'bili_login_rsa' }); passwordSession.cipher = await encryptPassword(issue, password); return this.passwordLogin(account, password, verification) }
+      if (code === '60010') { passwordSession = null; return this.passwordLogin(account, password, verification) }
+      throw new Error(root.message || (challenges.includes(code) ? '验证码验证未通过，请重试' : '账号密码登录失败'))
     },
   }
 }
