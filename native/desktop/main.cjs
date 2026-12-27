@@ -67,6 +67,19 @@ app.whenReady().then(()=>{
       return new Response(r.body,{status:r.status,headers:h})
     }catch{return new Response('Not found',{status:404})}
   })
+  ipcMain.handle('native-capture-http',async(event,payload)=>{
+    if(!trusted(event))throw Error('FORBIDDEN')
+    const allowed=new Set(['line3-sdk-center-login-sh.biligame.net','line3-s2-bili-fate.bilibiligame.net','line3-s2-ios-fate.bilibiligame.net'])
+    const url=new URL(String(payload?.url||'')),method=payload?.method==='POST'?'POST':'GET'
+    if(url.protocol!=='https:'||!allowed.has(url.hostname))throw Error('CAPTURE_DESTINATION_REJECTED')
+    const headers={}
+    for(const name of ['User-Agent','Content-Type','X-Unity-Version']){const value=payload?.headers?.[name];if(typeof value==='string'&&value.length<500)headers[name]=value}
+    if(method==='POST'&&(typeof payload?.body!=='string'||payload.body.length>65536))throw Error('CAPTURE_REQUEST_INVALID')
+    const response=await net.fetch(url.href,{method,headers,body:method==='POST'?payload.body:undefined,redirect:'manual'})
+    const bytes=Buffer.from(await response.arrayBuffer())
+    if(bytes.length>64*1024*1024)throw Error('CAPTURE_RESPONSE_TOO_LARGE')
+    return {status:response.status,headers:Object.fromEntries(response.headers),body:bytes.toString('base64')}
+  })
   ipcMain.on('native-command',(event,value)=>{if(trusted(event))command(value)})
   ipcMain.on('native-auto',(event,value)=>{if(trusted(event)){settings.auto=value===true;fs.writeFileSync(config,JSON.stringify(settings));schedule()}})
   ipcMain.on('native-open-tasks',event=>{if(trusted(event))showTasks()})
