@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-28-account-storage-quota-v2.1.38",
+  "request": "2026-12-28-file-backed-captures-v2.1.39",
   "refresh_data": false,
-  "reason": "修复账号纪念册完整统计写入 localStorage 触发 Android quota 的问题：账号摘要留在 localStorage，完整统计快照迁移到 IndexedDB，并兼容旧 localStorage 内嵌统计。"
+  "reason": "改为文件存储：验证码登录原始响应体完整写入本地 captures 文件夹，同名文件覆盖最新；账号仅保存文件引用，报告按需读取文件；导入直接读取所选文件；保留下载/另存为导出。"
 }
