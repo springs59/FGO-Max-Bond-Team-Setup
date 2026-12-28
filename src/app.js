@@ -58,10 +58,10 @@ import {
 } from './atlas.js'
 import { BOND15_LV, accountCeOf, accountServantOf, defaultBondCap, parseAccountProfilesFile, resolvedBondCap } from './account.js'
 import { accountGrandIds } from './solver/grand-policy.js'
-import { loadAccountProfiles, hydrateAccountStatistics, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
-import { putRawCapture, getRawCapture, deleteRawCapture } from './account-raw-store.js'
+import { loadAccountProfiles, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
 import { openAccountReportDialog } from './ui/account-report.js'
 import { openCaptureDialog } from './ui/capture-dialog.js'
+import { hasCaptureFiles, readCaptureFile, saveCaptureFile, deleteCaptureFile } from './capture/capture-file-store.js'
 import { isNative, get as nativeGet, put as nativePut } from '../native/shared/store.js'
 import { accountProjectionKey, regionCacheKey } from '../native/shared/precompute.js'
 import {
@@ -478,16 +478,19 @@ function isBlockedPickerFile(file) {
   return /\.(png|jpe?g|gif|webp|heic|heif|bmp|mp4|mov|m4a|mp3)$/i.test(name)
 }
 
+function captureFileName(account, originalName = '') {
+  const uid = String(account?.statistics?.master?.userId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48)
+  const region = normalizeRegion(account?.region || 'CN')
+  if (uid) return `FGO-${region}-${uid}.raw.php`
+  const base = String(originalName || '').split(/[\\/]/).pop()
+  if (/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.raw\.php$/.test(base)) return base
+  return `FGO-${region}-${Date.now()}.raw.php`
+}
 async function rememberRawFile(parsed, bytes, name) {
-  if (!parsed?.ok || state.data.error || parsed.accounts?.length !== 1 || !state.accountProfileId) return false
-  if (parsed.accounts[0].source !== 'dump') return false
-  try {
-    await putRawCapture(state.accountProfileId, { bytes, name })
-    return true
-  } catch (error) {
-    console.warn('原始抓包未能保留', error)
-    return false
-  }
+  if (!hasCaptureFiles() || !parsed?.ok || parsed.accounts?.length !== 1 || parsed.accounts[0].source !== 'dump' || !bytes?.length) return ''
+  const fileName = captureFileName(parsed.accounts[0], name)
+  await saveCaptureFile(fileName, bytes)
+  return fileName
 }
 
 async function importAccountFile(file, profileId = '') {
@@ -510,8 +513,12 @@ async function importAccountFile(file, profileId = '') {
     bytes = new TextEncoder().encode(text)
     parsed = await parseAccountProfilesFile(text)
   }
-  try { applyImportedAccount(parsed, profileId) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message }
-  if (parsed.ok && bytes) await rememberRawFile(parsed, bytes, String(file.name || 'capture.raw.php'))
+  let sourceFile = ''
+  if (parsed.ok && bytes) {
+    try { sourceFile = await rememberRawFile(parsed, bytes, String(file.name || 'capture.raw.php')) }
+    catch (error) { parsed.ok = false; parsed.error = `原始抓包保存到本地文件夹失败：${error.message}`; state.data.error = parsed.error }
+  }
+  if (parsed.ok) { try { applyImportedAccount(parsed, profileId, sourceFile) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message } }
   if (!parsed.ok && inAppBrowser()) {
     state.data.error = `${parsed.error}。请点右上角用系统浏览器打开，或改用粘贴`
     state.pasteOpen = true
@@ -532,8 +539,12 @@ async function importAccountText(text) {
     return
   }
   const parsed = await parseAccountProfilesFile(raw)
-  try { applyImportedAccount(parsed) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message }
-  if (parsed.ok) await rememberRawFile(parsed, new TextEncoder().encode(String(text || '')), 'pasted-capture.raw.php')
+  let sourceFile = ''
+  if (parsed.ok) {
+    try { sourceFile = await rememberRawFile(parsed, new TextEncoder().encode(String(text || '')), 'pasted-capture.raw.php') }
+    catch (error) { parsed.ok = false; parsed.error = `原始抓包保存到本地文件夹失败：${error.message}`; state.data.error = parsed.error }
+  }
+  if (parsed.ok) { try { applyImportedAccount(parsed, '', sourceFile) } catch (error) { parsed.ok = false; parsed.error = error.message; state.data.error = error.message } }
   if (parsed.ok) {
     state.pasteOpen = false
     pasteDraft = ''
@@ -1438,10 +1449,10 @@ function applyAccountCost(parsed) {
   state.costLocked = false
 }
 
-function applyImportedAccount(parsed, profileId = '') {
+function applyImportedAccount(parsed, profileId = '', sourceFile = '') {
   if (parsed?.ok && parsed?.accounts) {
     if (profileId && parsed.accounts.length !== 1) { state.data.error = '更新当前账号时请选择只含一个账号的文件。'; return }
-    for (const account of parsed.accounts) applyImportedAccount(account, profileId)
+    for (const account of parsed.accounts) applyImportedAccount(account, profileId, sourceFile)
     syncProfilesForUpdate()
     return
   }
@@ -1457,8 +1468,8 @@ function applyImportedAccount(parsed, profileId = '') {
   if (profileId && currentAccountProfile(state.region)?.region !== parsed.region) { state.data.error = '更新账号的区服不一致。'; return }
   saveCurrentPlanner()
   if (parsed.region !== state.region) setRegion(parsed.region)
-  const profile = importAccountProfile(parsed, { id: profileId })
-  activateAccount(profile.id)
+  const profile = importAccountProfile(parsed, { id: profileId, sourceFile: sourceFile || undefined })
+  activateAccount(profile.id, profile.account)
   state.data.error = ''
   saveImportedAccount(parsed, state.accountSavedAt)
   if (parsed.region) setRegion(parsed.region)
@@ -1490,9 +1501,10 @@ function syncProfilesForUpdate() {
     }).catch(error => { state.data.error = `账号预计算未启动：${error.message}`; render() })
   } catch (error) { state.data.error = `账号列表保存失败：${error.message}` }
 }
-function activateAccount(id) {
+function activateAccount(id, accountOverride = null) {
   saveCurrentPlanner()
   const profile = selectAccountProfile(id)
+  if (accountOverride?.ok) profile.account = { ...accountOverride, region: profile.region }
   if (profile.region !== state.region) setRegion(profile.region)
   stopRecWorker(); state.recBusy = false; state.solverProgress = null; state.recommend = null; state.battle = null
   Object.assign(state, { account: profile.account, accountProfileId: profile.id, accountSavedAt: profile.savedAt, mode: 'account', accountProjection: null,
@@ -3453,8 +3465,9 @@ function bind(app) {
   document.getElementById('accountRename')?.addEventListener('click', () => { updateAccountProfile(state.accountProfileId, { name: document.getElementById('accountProfileName').value }); syncProfilesForUpdate(); render() })
   document.getElementById('accountClear').addEventListener('click', () => {
     const removedProfileId = state.accountProfileId
+    const removedFile = currentAccountProfile(state.region)?.sourceFile || ''
     removeAccountProfile(state.accountProfileId)
-    deleteRawCapture(removedProfileId).catch(() => {})
+    if (removedFile) deleteCaptureFile(removedFile).catch(() => {})
     stopRecWorker()
     state.account = null
     state.accountProfileId = ''
@@ -3551,20 +3564,40 @@ function bind(app) {
   document.getElementById('accountReportOpen')?.addEventListener('click', async () => {
     const profile = currentAccountProfile(state.region)
     let rawRecord = null
-    try { if (profile?.id) rawRecord = await getRawCapture(profile.id) } catch {}
+    let reportError = ''
+    if (profile?.sourceFile && hasCaptureFiles()) {
+      try { rawRecord = await readCaptureFile(profile.sourceFile) }
+      catch (error) { reportError = `读取本地抓包失败：${error.message}` }
+    }
+    let reportAccount = (profile?.id === state.accountProfileId && state.account?.ok ? state.account : null) || profile?.account || state.account || null
+    if (reportAccount && !reportAccount.statistics && rawRecord?.bytes) {
+      try {
+        const reparsed = await parseAccountProfilesFile(rawRecord.bytes)
+        if (reparsed.ok && reparsed.accounts.length === 1) {
+          reportAccount = { ...reportAccount, statistics: reparsed.accounts[0].statistics }
+          if (profile?.id === state.accountProfileId) state.account = reportAccount
+        }
+      } catch (error) { reportError = reportError || `读取统计快照失败：${error.message}` }
+    }
+    if (reportError) state.data.error = reportError
     await openAccountReportDialog({
-      account: profile?.account || state.account || null,
+      account: reportAccount,
       servants: state.data.servants || [], ces: state.data.ces || [], quests: state.data.quests || [],
       rawRecord,
       onReparse: async (record) => {
         const parsed = await parseAccountProfilesFile(record.bytes)
         if (!parsed.ok) throw new Error(parsed.error || '原始抓包无法解析')
-        applyImportedAccount(parsed, profile?.id || state.accountProfileId)
+        applyImportedAccount(parsed, profile?.id || state.accountProfileId, profile?.sourceFile || '')
         if (state.data.error) throw new Error(state.data.error)
         render()
         return { account: state.account, rawRecord: record }
       },
-      onDeleteRaw: async () => { if (profile?.id) await deleteRawCapture(profile.id) },
+      onDeleteRaw: async () => {
+        if (profile?.sourceFile) {
+          await deleteCaptureFile(profile.sourceFile)
+          updateAccountProfile(profile.id, { sourceFile: '' })
+        }
+      },
     })
   })
   document.getElementById('captureOpen')?.addEventListener('click', async () => {
@@ -3574,7 +3607,12 @@ function bind(app) {
     }
     await openCaptureDialog({
       onRaw: async ({ raw, server }) => {
-        const file = new File([raw], `fgo-cn-${server}-toplogin-${Date.now()}.raw.php`, { type: 'application/octet-stream' })
+        let fileName = `FGO-CN-${server}.raw.php`
+        try {
+          const preview = await parseAccountProfilesFile(raw)
+          if (preview.ok && preview.accounts.length === 1) fileName = captureFileName(preview.accounts[0], fileName)
+        } catch { /* importAccountFile will report a parse error */ }
+        const file = new File([raw], fileName, { type: 'application/octet-stream' })
         await importAccountFile(file)
         if (!state.accountProfileId) throw new Error(state.data.error || '原始回包已获取，但账号导入失败')
         render()
@@ -4043,7 +4081,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 async function boot() {
   render()
-  await hydrateAccountStatistics()
   try {
     const [servants, ces, quests] = await Promise.all([
       loadServants(),

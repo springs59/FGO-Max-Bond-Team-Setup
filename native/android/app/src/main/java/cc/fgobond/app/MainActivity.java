@@ -80,6 +80,39 @@ public final class MainActivity extends Activity {
             if(url==null||!url.startsWith("https://game.bilibili.com/sdk/scanH5/"))return;
             runOnUiThread(()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));
         }
+        private File captureFolder() {
+            File root=getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS); if(root==null)root=getFilesDir();
+            File folder=new File(root,"captures"); folder.mkdirs(); return folder;
+        }
+        private File captureFile(String name) {
+            if(name==null||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.raw\\.php"))return null;
+            return new File(captureFolder(),name);
+        }
+        @JavascriptInterface public String captureFileFolder(){return captureFolder().getAbsolutePath();}
+        @JavascriptInterface public String captureFileSave(String name,String encoded) {
+            try {
+                File target=captureFile(name);if(target==null)return "{\"error\":\"CAPTURE_FILE_NAME_INVALID\"}";
+                if(encoded==null||encoded.length()>90*1024*1024)return "{\"error\":\"CAPTURE_FILE_TOO_LARGE\"}";
+                byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+                if(bytes.length>64*1024*1024)return "{\"error\":\"CAPTURE_FILE_TOO_LARGE\"}";
+                File temp=new File(target.getParentFile(),name+".tmp");try(FileOutputStream out=new FileOutputStream(temp)){out.write(bytes);out.flush();}
+                try(FileOutputStream out=new FileOutputStream(target,false)){out.write(bytes);out.flush();}
+                temp.delete();
+                return new JSONObject().put("name",name).put("size",bytes.length).put("path",target.getAbsolutePath()).toString();
+            } catch(Exception error){return "{\"error\":\"CAPTURE_FILE_SAVE_FAILED\"}";}
+        }
+        @JavascriptInterface public String captureFileRead(String name) {
+            try {
+                File target=captureFile(name);if(target==null||!target.isFile())return "{\"error\":\"CAPTURE_FILE_NOT_FOUND\"}";
+                if(target.length()>64*1024*1024)return "{\"error\":\"CAPTURE_FILE_TOO_LARGE\"}";
+                byte[] bytes=java.nio.file.Files.readAllBytes(target.toPath());
+                return new JSONObject().put("name",name).put("size",bytes.length).put("mtime",target.lastModified()).put("body",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)).toString();
+            } catch(Exception error){return "{\"error\":\"CAPTURE_FILE_READ_FAILED\"}";}
+        }
+        @JavascriptInterface public String captureFileDelete(String name) {
+            try { File target=captureFile(name);if(target!=null)target.delete();return "{}"; }
+            catch(Exception error){return "{\"error\":\"CAPTURE_FILE_DELETE_FAILED\"}";}
+        }
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);

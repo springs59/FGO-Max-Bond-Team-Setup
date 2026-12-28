@@ -1,5 +1,6 @@
 import { createFgoCapture } from '../capture/fgo-sdk.js'
 import { createNativeCaptureTransport } from '../capture/native-transport.js'
+import { hasCaptureFiles, captureFolderPath } from '../capture/capture-file-store.js'
 import qrcode from '../vendor/qrcode.js'
 
 let activeClose = null
@@ -12,6 +13,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
   dialog.setAttribute('aria-label', '国服在线抓包')
   dialog.innerHTML = `<header class="capture-head"><div><span class="capture-kicker">FGO · CN CAPTURE</span><h2>国服在线抓包</h2></div><button type="button" data-capture-close>关闭</button></header>
     <div class="capture-body"><p class="capture-note">由官方 B 站 SDK 获取一次性登录授权。只读取这次授权得到的原始登录响应，不保存密码或 access_key，也不会把账号凭据写入本机。仅支持国服安卓区 / iOS 区服务器。</p>
+      <p class="capture-hint" data-capture-folder></p>
       <div class="capture-row"><label>角色所在区服<select data-capture-server><option value="android">安卓区</option><option value="ios">iOS 区</option></select></label><button type="button" data-capture-start class="primary">生成扫码登录</button></div>
       <div class="capture-progress" hidden><p data-capture-state role="status" aria-live="polite"></p><div class="capture-qr" data-capture-qr hidden></div></div>
       <p class="capture-error" data-capture-error role="alert"></p>
@@ -21,6 +23,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
   document.body.append(dialog)
   const errorBox = dialog.querySelector('[data-capture-error]')
   const stateBox = dialog.querySelector('[data-capture-state]')
+  const folderBox = dialog.querySelector('[data-capture-folder]')
   const progress = dialog.querySelector('.capture-progress')
   const start = dialog.querySelector('[data-capture-start]')
   const passwordStart = dialog.querySelector('[data-capture-password]')
@@ -32,6 +35,7 @@ export async function openCaptureDialog({ onRaw, requireCN = false } = {}) {
   const fail = (error) => { errorBox.textContent = error?.message || String(error || '抓包失败') }
   const stop = () => { stopped = true; clearTimeout(timer); captchaCleanup(); captchaCleanup = () => {}; session = null; user = null; loginUrl = ''; passwordInput.value = '' }
   activeClose = stop
+  if (hasCaptureFiles()) captureFolderPath().then((folder) => { if (!stopped && folder) folderBox.textContent = `原始响应体会完整保存到本机文件夹：${folder}；同名文件只保留最新。` }).catch(() => {})
   const close = () => { if (dialog.open) dialog.close() }
   dialog.querySelector('[data-capture-close]').addEventListener('click', close)
   dialog.addEventListener('close', () => { stop(); activeClose = null; dialog.remove() })

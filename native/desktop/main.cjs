@@ -11,6 +11,13 @@ if(smoke&&process.env.FGO_SMOKE_PROFILE)app.setPath('userData',process.env.FGO_S
 let settings={auto:true,softwareAuto:true}, software=null
 const origin='app://fgo'
 function siteRoot() { if(!app.isPackaged)return path.resolve(__dirname,'../site'); const noUpdate=path.join(process.resourcesPath,'site-no-update'); return fs.existsSync(noUpdate)?noUpdate:path.join(process.resourcesPath,'site') }
+function captureFolderPath() { return path.join(app.getPath('documents'), 'FGO Bond', 'captures') }
+function captureFilePath(name) {
+  if (typeof name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.raw\.php$/.test(name)) throw Error('CAPTURE_FILE_NAME_INVALID')
+  const dir = captureFolderPath(), target = path.resolve(dir, name)
+  if (path.dirname(target) !== path.resolve(dir)) throw Error('CAPTURE_FILE_NAME_INVALID')
+  return target
+}
 function opts(show=true) { return { width:1400,height:980,minWidth:390,minHeight:620,show,title:'通关羁绊',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false} } }
 function protect(win) {
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
@@ -84,6 +91,24 @@ app.whenReady().then(()=>{
   ipcMain.handle('native-open-capture',async(event,url)=>{
     if(!trusted(event)||typeof url!=='string'||!url.startsWith('https://game.bilibili.com/sdk/scanH5/'))throw Error('CAPTURE_DESTINATION_REJECTED')
     await shell.openExternal(url);return true
+  })
+  ipcMain.handle('native-capture-file-folder',event=>{if(!trusted(event))throw Error('FORBIDDEN');return captureFolderPath()})
+  ipcMain.handle('native-capture-file-save',(event,payload={})=>{
+    if(!trusted(event))throw Error('FORBIDDEN')
+    const target=captureFilePath(payload.name); if(typeof payload.base64!=='string'||payload.base64.length>90*1024*1024)throw Error('CAPTURE_FILE_INVALID')
+    const bytes=Buffer.from(payload.base64,'base64'); if(bytes.length>64*1024*1024)throw Error('CAPTURE_FILE_TOO_LARGE')
+    fs.mkdirSync(path.dirname(target),{recursive:true}); const temp=target+'.tmp-'+process.pid
+    fs.writeFileSync(temp,bytes); try{fs.copyFileSync(temp,target)}finally{try{fs.rmSync(temp,{force:true})}catch{}}
+    return {name:payload.name,size:bytes.length,path:target}
+  })
+  ipcMain.handle('native-capture-file-read',(event,payload={})=>{
+    if(!trusted(event))throw Error('FORBIDDEN')
+    const target=captureFilePath(payload.name), stat=fs.statSync(target); if(stat.size>64*1024*1024)throw Error('CAPTURE_FILE_TOO_LARGE')
+    return {name:payload.name,size:stat.size,mtime:stat.mtimeMs,body:fs.readFileSync(target).toString('base64')}
+  })
+  ipcMain.handle('native-capture-file-delete',(event,payload={})=>{
+    if(!trusted(event))throw Error('FORBIDDEN')
+    const target=captureFilePath(payload.name); try{fs.rmSync(target,{force:true})}catch{} return true
   })
   ipcMain.on('native-auto',(event,value)=>{if(trusted(event)){settings.auto=value===true;fs.writeFileSync(config,JSON.stringify(settings));schedule()}})
   ipcMain.on('native-open-tasks',event=>{if(trusted(event))showTasks()})

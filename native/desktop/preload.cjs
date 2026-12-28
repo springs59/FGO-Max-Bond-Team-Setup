@@ -11,4 +11,8 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
   softwareAuto: value => ipcRenderer.invoke('native-software-auto',Boolean(value)),
   captureRequest: payload => ipcRenderer.invoke('native-capture-http',payload),
   openCapturePage: url => ipcRenderer.invoke('native-open-capture',url),
+  captureFileFolder: () => ipcRenderer.invoke('native-capture-file-folder'),
+  captureFileSave: (name, base64) => ipcRenderer.invoke('native-capture-file-save',{name,base64}),
+  captureFileRead: name => ipcRenderer.invoke('native-capture-file-read',{name}),
+  captureFileDelete: name => ipcRenderer.invoke('native-capture-file-delete',{name}),
 })

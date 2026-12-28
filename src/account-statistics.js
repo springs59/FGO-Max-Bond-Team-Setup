@@ -266,6 +266,7 @@ export function buildAccountStatistics(data, { region = 'CN', now = Date.now() }
   const capturedAt = num(data.cache.serverTime) || createdAt || Math.floor(now / 1000)
   const tenureDays = createdAt ? Math.max(0, Math.floor((now - createdAt * 1000) / 86400000)) : null
   const master = {
+    userId: game.userId == null ? '' : String(game.userId),
     name: typeof game.name === 'string' ? game.name : '',
     level: num(game.lv) || num(game.userLv),
     exp: num(game.exp),
