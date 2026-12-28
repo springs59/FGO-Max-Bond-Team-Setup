@@ -4,17 +4,22 @@
 const decode = (text) => Uint8Array.from(atob(String(text || '')), (char) => char.charCodeAt(0))
 
 export function createNativeCaptureTransport(scope = globalThis) {
-  const desktop = scope.fgoDesktop?.captureRequest
-  const android = scope.FgoAndroid?.captureRequest
-  if (!desktop && !android) throw new Error('在线抓包仅支持 Windows / Android 安装版；网页版请导入已有抓包文件')
+  // Keep the host objects as receivers: Android's @JavascriptInterface methods
+  // are bound to the injected FgoAndroid object. Detaching the method into a
+  // local variable makes Chromium throw "can't be invoked on a non-injected
+  // object". Calling through the objects also avoids relying on non-standard
+  // receiver-less behavior in the Electron contextBridge.
+  const hasDesktop = typeof scope.fgoDesktop?.captureRequest === 'function'
+  const hasAndroid = typeof scope.FgoAndroid?.captureRequest === 'function'
+  if (!hasDesktop && !hasAndroid) throw new Error('在线抓包仅支持 Windows / Android 安装版；网页版请导入已有抓包文件')
   return async (url, options = {}) => {
     if (options.method !== 'POST') throw new Error('不支持的抓包请求方法')
-    if (desktop) {
-      const result = await desktop({ url, method: 'POST', headers: options.headers || {}, body: options.body || '' })
+    if (hasDesktop) {
+      const result = await scope.fgoDesktop.captureRequest({ url, method: 'POST', headers: options.headers || {}, body: options.body || '' })
       if (result?.error) throw new Error(result.error)
       return { status: result.status, body: decode(result.body) }
     }
-    const result = JSON.parse(android(url, options.body || '', options.headers?.['User-Agent'] || ''))
+    const result = JSON.parse(scope.FgoAndroid.captureRequest(url, options.body || '', options.headers?.['User-Agent'] || ''))
     if (result?.error) throw new Error(result.error)
     return { status: result.status, body: decode(result.body) }
   }

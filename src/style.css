@@ -2482,3 +2482,12 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-bond .ar-list li { break-inside: avoid; }
 .ar-gacha-charts { grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { .ar-bond .ar-list { columns: 1; } }
+/* Android WebView: dynamic viewport units may be unsupported on older system
+   WebViews. Keep vh fallbacks and let the dialog itself bound a touch-scrollable body. */
+.capture-dialog[open] { display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; }
+.capture-dialog > .capture-head { flex: 0 0 auto; }
+.capture-dialog .capture-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+@media (max-width: 640px) {
+  .capture-dialog[open] { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  .capture-dialog .capture-body { max-height: none; }
+}
