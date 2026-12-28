@@ -1,8 +1,21 @@
 import { normalizeRegion, regionLabel } from './region.js'
 import { loadImportedAccount } from './user-data.js'
+import { cacheAccountStatistics, cachedAccountStatistics, putAccountStatistics, getAccountStatistics, deleteAccountStatistics } from './account-statistics-store.js'
 
 export const PROFILES_KEY = 'fgo_bond_account_profiles_v1'
 function storage(store) { try { return store || globalThis.localStorage || null } catch { return null } }
+function withoutStatistics(account) {
+  if (!account || !Object.prototype.hasOwnProperty.call(account, 'statistics')) return account
+  const { statistics, ...compact } = account
+  return compact
+}
+function attachCachedStatistics(value) {
+  for (const profile of value.profiles) {
+    const statistics = cachedAccountStatistics(profile.id)
+    if (statistics && !profile.account.statistics) profile.account = { ...profile.account, statistics }
+  }
+  return value
+}
 export function loadAccountProfiles(store) {
   const s = storage(store)
   if (!s) return { version: 1, next: 1, active: {}, profiles: [] }
@@ -12,7 +25,7 @@ export function loadAccountProfiles(store) {
       const v = JSON.parse(raw)
       if (v.version !== 1 || !Array.isArray(v.profiles) || !Number.isInteger(v.next) || !v.active ||
         new Set(v.profiles.map(p => p.id)).size !== v.profiles.length || v.profiles.some(p => !p.id || !p.account?.ok || !['CN','JP'].includes(p.region))) throw Error()
-      return v
+      return attachCachedStatistics(v)
     } catch { return { version: 1, next: 1, active: {}, profiles: [], error: '账号列表无法读取，原数据已保留。请恢复账号列表后再导入。' } }
   }
   const value = { version: 1, next: 1, active: {}, profiles: [] }
@@ -23,15 +36,31 @@ export function loadAccountProfiles(store) {
     value.profiles.push({ id, region, name: `${regionLabel(region)}账号 1`, ...old, planner: null })
     value.active[region] = id
   }
-  if (value.profiles.length) s.setItem(PROFILES_KEY, JSON.stringify(value))
-  return value
+  if (value.profiles.length) save(value, s)
+  return attachCachedStatistics(value)
 }
 function save(value, store) {
   if (value.error) throw Error(value.error)
   const s = storage(store)
   if (!s) throw Error('本机账号存储不可用。')
-  s.setItem(PROFILES_KEY, JSON.stringify(value))
+  s.setItem(PROFILES_KEY, JSON.stringify({ ...value, profiles: value.profiles.map(profile => ({ ...profile, account: withoutStatistics(profile.account) })) }))
   return value
+}
+export async function hydrateAccountStatistics(store) {
+  const v = loadAccountProfiles(store)
+  if (!v.profiles.length) return v
+  let migrated = false
+  for (const profile of v.profiles) {
+    const embedded = profile.account?.statistics
+    if (embedded) {
+      if (await putAccountStatistics(profile.id, embedded)) migrated = true
+    } else {
+      const statistics = await getAccountStatistics(profile.id)
+      if (statistics) cacheAccountStatistics(profile.id, statistics)
+    }
+  }
+  if (migrated) save(v, store)
+  return v
 }
 export function currentAccountProfile(region, store) {
   const v = loadAccountProfiles(store), r = normalizeRegion(region)
@@ -48,6 +77,8 @@ export function importAccountProfile(account, { id = '', name = '', now = Date.n
   }
   p.account = { ...account, region }; p.savedAt = now
   v.active[region] = p.id
+  if (account.statistics) putAccountStatistics(p.id, account.statistics).catch(() => {})
+  else { cacheAccountStatistics(p.id, null); deleteAccountStatistics(p.id).catch(() => {}) }
   save(v, store)
   return p
 }
@@ -68,6 +99,7 @@ export function removeAccountProfile(id, store) {
   if (!p) return v
   v.profiles = v.profiles.filter(p => p.id !== id)
   if (v.active[p.region] === id) v.active[p.region] = v.profiles.find(row => row.region === p.region)?.id || ''
+  deleteAccountStatistics(p.id).catch(() => {})
   // Remove the old single-account fallback for this region, preventing a
   // deleted imported account from reappearing after the next restart.
   const s = storage(store)

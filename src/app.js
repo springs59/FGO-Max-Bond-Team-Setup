@@ -58,7 +58,7 @@ import {
 } from './atlas.js'
 import { BOND15_LV, accountCeOf, accountServantOf, defaultBondCap, parseAccountProfilesFile, resolvedBondCap } from './account.js'
 import { accountGrandIds } from './solver/grand-policy.js'
-import { loadAccountProfiles, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
+import { loadAccountProfiles, hydrateAccountStatistics, currentAccountProfile, importAccountProfile, selectAccountProfile, updateAccountProfile, removeAccountProfile } from './account-profiles.js'
 import { putRawCapture, getRawCapture, deleteRawCapture } from './account-raw-store.js'
 import { openAccountReportDialog } from './ui/account-report.js'
 import { openCaptureDialog } from './ui/capture-dialog.js'
@@ -4043,6 +4043,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 async function boot() {
   render()
+  await hydrateAccountStatistics()
   try {
     const [servants, ces, quests] = await Promise.all([
       loadServants(),
