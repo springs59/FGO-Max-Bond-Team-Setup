@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-28-android-capture-fix-v2.1.37",
+  "request": "2026-12-28-account-storage-quota-v2.1.38",
   "refresh_data": false,
-  "reason": "修复安卓在线抓包 FgoAndroid.captureRequest 接收者丢失导致的 non-injected object 错误，修复安卓抓包弹窗无法上下滚动；复核桌面桥接并补充回归测试。复用当前快照。"
+  "reason": "修复账号纪念册完整统计写入 localStorage 触发 Android quota 的问题：账号摘要留在 localStorage，完整统计快照迁移到 IndexedDB，并兼容旧 localStorage 内嵌统计。"
 }
