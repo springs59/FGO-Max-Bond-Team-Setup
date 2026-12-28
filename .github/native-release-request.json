@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-27-full-keepsake-gacha-v2.1.36",
+  "request": "2026-12-28-android-capture-fix-v2.1.37",
   "refresh_data": false,
-  "reason": "发布完整账号纪念册、抽卡概率福袋分离与图表，并包含国服在线抓包能力。复用当前已校验快照，不重新刷新数据。"
+  "reason": "修复安卓在线抓包 FgoAndroid.captureRequest 接收者丢失导致的 non-injected object 错误，修复安卓抓包弹窗无法上下滚动；复核桌面桥接并补充回归测试。复用当前快照。"
 }
