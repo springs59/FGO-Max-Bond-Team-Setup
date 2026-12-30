@@ -3,7 +3,11 @@ let sequence=0,activeBridge=null
 const pending=new Map()
 function androidBridge(){
   const bridge=globalThis.window?.FgoFileExport
-  if(!bridge?.postMessage){if(globalThis.window?.FgoAndroid)throw Error('当前安卓版本或系统 WebView 不支持保存文件，请更新后重试');return null}
+  if(!bridge?.postMessage){
+    if(typeof globalThis.window?.FgoAndroid?.saveDownloadFile==='function')return null
+    if(globalThis.window?.FgoAndroid)throw Error('当前安卓版本或系统 WebView 不支持保存文件，请更新后重试')
+    return null
+  }
   if(activeBridge!==bridge){
     activeBridge=bridge
     bridge.onmessage=event=>{
@@ -18,7 +22,20 @@ function androidBridge(){
 function request(bridge,id,action,data={}){
   return new Promise((resolve,reject)=>{pending.set(id,{resolve,reject});try{bridge.postMessage(JSON.stringify({id,action,...data}))}catch(error){pending.delete(id);reject(error)}})
 }
-function base64(bytes){let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary)}
+function base64(bytes){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary)}
+function blobStream(blob){
+  if(typeof blob.stream==='function')return blob.stream()
+  return new ReadableStream({start(controller){blob.arrayBuffer().then(buffer=>{controller.enqueue(new Uint8Array(buffer));controller.close()},error=>controller.error(error))}})
+}
+async function saveAndroidDownload(blob,name){
+  const bridge=globalThis.window?.FgoAndroid
+  if(typeof bridge?.saveDownloadFile!=='function')throw Error('当前版本不支持下载文件')
+  const bytes=new Uint8Array(await blob.arrayBuffer())
+  let result;try{result=JSON.parse(bridge.saveDownloadFile(name,base64(bytes)))}catch(error){throw Error('无法调用系统下载：'+error.message)}
+  if(result?.error||!result?.saved)throw Error(result?.error||'系统下载失败')
+  return result
+}
+function hasAndroidDownloadFallback(){ return typeof globalThis.window?.FgoAndroid?.saveDownloadFile==='function' }
 async function saveAndroid(bridge,stream,name,size){
   const id=`save-${Date.now()}-${++sequence}`;let reader
   try{
@@ -40,8 +57,19 @@ async function saveAndroid(bridge,stream,name,size){
 }
 function download(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click();return {saved:true,downloadStarted:true}}
 export async function saveBlob(blob,name){
-  const bridge=androidBridge()
-  if(bridge)return saveAndroid(bridge,blob.stream(),name,blob.size)
+  let bridge=null
+  try{bridge=androidBridge()}catch(error){
+    if(hasAndroidDownloadFallback())return saveAndroidDownload(blob,name)
+    throw error
+  }
+  if(!bridge&&hasAndroidDownloadFallback())return saveAndroidDownload(blob,name)
+  if(bridge){
+    try{return await saveAndroid(bridge,blobStream(blob),name,blob.size)}
+    catch(error){
+      if(hasAndroidDownloadFallback())return saveAndroidDownload(blob,name)
+      throw error
+    }
+  }
   const url=URL.createObjectURL(blob)
   try{return download(url,name)}finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}
 }

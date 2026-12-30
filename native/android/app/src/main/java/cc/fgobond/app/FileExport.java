@@ -34,6 +34,7 @@ final class FileExport {
         });
     }
     static String mime(String name){
+        if(name!=null&&name.matches("FGO-[A-Za-z0-9._-]{1,150}\\.raw\\.php"))return "application/octet-stream";
         if(name==null||!name.matches("FGO-[A-Za-z0-9._-]{1,150}\\.(jsonl|json|html|png|pdf|docx)(\\.gz)?"))throw new IllegalArgumentException("导出文件名无效");
         if(name.endsWith(".gz"))return "application/gzip";
         if(name.endsWith(".docx"))return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

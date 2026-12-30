@@ -5,6 +5,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.Manifest;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.webkit.*;
 import androidx.work.*;
 import org.json.JSONObject;
@@ -112,6 +113,27 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String captureFileDelete(String name) {
             try { File target=captureFile(name);if(target!=null)target.delete();return "{}"; }
             catch(Exception error){return "{\"error\":\"CAPTURE_FILE_DELETE_FAILED\"}";}
+        }
+        @JavascriptInterface public String saveDownloadFile(String name,String encoded) {
+            try {
+                if(name==null||!name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,149}\\.(json|png|raw\\.php)"))return "{\"error\":\"EXPORT_FILE_NAME_INVALID\"}";
+                if(encoded==null||encoded.length()>90*1024*1024)return "{\"error\":\"EXPORT_FILE_TOO_LARGE\"}";
+                byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);
+                if(bytes.length>64*1024*1024)return "{\"error\":\"EXPORT_FILE_TOO_LARGE\"}";
+                String mime=name.endsWith(".json")?"application/json":name.endsWith(".png")?"image/png":"application/octet-stream";
+                if(Build.VERSION.SDK_INT>=29){
+                    android.content.ContentValues values=new android.content.ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/FGO Bond");
+                    Uri uri=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                    if(uri==null)return "{\"error\":\"EXPORT_DOWNLOAD_FAILED\"}";
+                    try(OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)return "{\"error\":\"EXPORT_DOWNLOAD_FAILED\"}";out.write(bytes);out.flush();}
+                    return new JSONObject().put("saved",true).put("downloadStarted",true).put("path","Downloads/FGO Bond/"+name).toString();
+                }
+                File dir=getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);if(dir==null)dir=getFilesDir();dir.mkdirs();
+                File target=new File(dir,name);try(FileOutputStream out=new FileOutputStream(target,false)){out.write(bytes);out.flush();}
+                return new JSONObject().put("saved",true).put("downloadStarted",true).put("path",target.getAbsolutePath()).toString();
+            } catch(Exception error){return "{\"error\":\"EXPORT_DOWNLOAD_FAILED\"}";}
         }
     }
     @Override protected void onActivityResult(int request,int result,Intent data){

@@ -151,7 +151,11 @@ export async function openAccountReportDialog({
       if (!currentRaw?.bytes) return
       setStatus('')
       try {
-        const result = await saveBlob(new Blob([currentRaw.bytes], { type: 'application/octet-stream' }), currentRaw.name || 'capture.raw.php')
+        const original = String(currentRaw.name || 'capture.raw.php').trim()
+        const downloadName = /^FGO-[A-Za-z0-9._-]{1,150}\.raw\.php$/.test(original)
+          ? original
+          : `FGO-${original.replace(/[^A-Za-z0-9._-]/g, '_').replace(/\.raw\.php$/i, '')}.raw.php`
+        const result = await saveBlob(new Blob([currentRaw.bytes], { type: 'application/octet-stream' }), downloadName)
         setStatus(result?.saved === false ? '已取消保存原始抓包' : '原始抓包已按原字节保存')
       } catch (error) { setStatus(`原始抓包保存失败：${error.message}`) }
     }

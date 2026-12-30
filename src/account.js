@@ -792,7 +792,7 @@ async function decodeFromBytes(bytes) {
 }
 
 function failParse(error) {
-  return { ok: false, error, source: '', servants: [], ces: [], masterLv: 0 }
+  return { ok: false, error, source: '', servants: [], ces: [], masterLv: 0, uid: '', masterName: '' }
 }
 
 export function parseAccount(raw) {
@@ -862,8 +862,14 @@ export function parseAccount(raw) {
   const source = sawChaldea ? 'chaldea' : 'dump'
   const region = parseAccountRegion(regionRaw)
   const statistics = source === 'dump' ? buildAccountStatistics(data, { region }) : null
+  // Promote the stable account identity to the top level so profile import can
+  // recognise the same in-game account without depending on the full statistics
+  // snapshot (which is not persisted with compact profiles).
+  const master = statistics && typeof statistics.master === 'object' && statistics.master ? statistics.master : {}
+  const uid = master.userId == null ? '' : String(master.userId)
+  const masterName = typeof master.name === 'string' ? master.name : ''
   return { ok: true, error: '', parserVersion: 2, source, servants: servantList, ces: ceList, masterLv, region,
-    eventState: importedEventState(data), questClears: importedQuestClears(data), statistics }
+    uid, masterName, eventState: importedEventState(data), questClears: importedQuestClears(data), statistics }
 }
 
 export async function parseAccountFile(raw) {

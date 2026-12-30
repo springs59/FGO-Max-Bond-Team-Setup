@@ -22,13 +22,26 @@ function heading(ctx, x, y, number, title, latin) {
   ctx.textAlign = 'left'; ctx.fillStyle = '#1a3048'; ctx.font = font(700, 28); ctx.fillText(title, x + 52, y + 2)
   ctx.fillStyle = '#7a8fa8'; ctx.font = font(600, 13, 'Arial, sans-serif'); ctx.textAlign = 'right'; ctx.fillText(latin, 1152, y - 1); ctx.textAlign = 'left'
 }
-function drawBar(ctx, x, y, w, label, value, max, display) {
-  ctx.font = font(500, 17); ctx.fillStyle = '#536a82'; ctx.fillText(label, x, y)
-  const start = x + 62, width = w - 150
+function drawBar(ctx, x, y, w, label, ratio, display) {
+  const labelText = String(label ?? ''), displayText = String(display ?? '')
+  ctx.font = font(600, 16, 'Arial, sans-serif')
+  const valueWidth = ctx.measureText(displayText).width
+  const gap = 12
+  // Measure the label with the same font it is drawn in. Long labels such as
+  // "Lv.100–119" widen the label column instead of sliding under the track.
+  let size = 17
+  ctx.font = font(500, size)
+  const maxLabel = Math.max(40, w - valueWidth - gap * 2 - 48)
+  let labelWidth = ctx.measureText(labelText).width
+  while (labelWidth > maxLabel && size > 12) { size -= 1; ctx.font = font(500, size); labelWidth = ctx.measureText(labelText).width }
+  const shownLabel = labelWidth > maxLabel ? clipped(ctx, labelText, maxLabel) : labelText
+  ctx.fillStyle = '#536a82'; ctx.fillText(shownLabel, x, y)
+  const labelColumn = Math.max(62, Math.ceil(Math.min(labelWidth, maxLabel)) + gap)
+  const start = x + labelColumn, width = Math.max(24, w - labelColumn - valueWidth - gap)
   ctx.fillStyle = '#e7eff8'; round(ctx, start, y - 14, width, 14, 7); ctx.fill()
-  const filled = Math.max(0, Math.min(1, max > 0 ? value / max : 0)) * width
+  const filled = Math.max(0, Math.min(1, Number(ratio) || 0)) * width
   if (filled > 0) { const grad = ctx.createLinearGradient(start, 0, start + width, 0); grad.addColorStop(0, '#4e8edb'); grad.addColorStop(1, '#62bfd1'); ctx.fillStyle = grad; round(ctx, start, y - 14, Math.max(8, filled), 14, 7); ctx.fill() }
-  ctx.fillStyle = '#334960'; ctx.font = font(600, 16, 'Arial, sans-serif'); ctx.textAlign = 'right'; ctx.fillText(display ?? nfmt(value), x + w, y); ctx.textAlign = 'left'
+  ctx.fillStyle = '#334960'; ctx.font = font(600, 16, 'Arial, sans-serif'); ctx.textAlign = 'right'; ctx.fillText(displayText, x + w, y); ctx.textAlign = 'left'
 }
 function lines(ctx, x, y, label, value, maxWidth, gap = 25) {
   ctx.fillStyle = '#788da5'; ctx.font = font(500, 15); ctx.fillText(label, x, y)
@@ -101,9 +114,9 @@ export async function renderAccountReportCanvas(model, { scale = 2 } = {}) {
   heading(ctx, 48, y, '02', '英灵图鉴', 'COLLECTION'); top = y + 28
   panel(ctx, 48, top, 536, 270); panel(ctx, 606, top, 546, 270)
   ctx.fillStyle = '#2b4663'; ctx.font = font(700, 19); ctx.fillText('稀有度分布', 68, top + 31)
-  model.rarityRows.forEach((row, i) => drawBar(ctx, 68, top + 70 + i * 31, 490, row.label, row.owned, model.maxRarity, `${row.owned} / ${row.released}`))
+  model.rarityRows.forEach((row, i) => drawBar(ctx, 68, top + 70 + i * 31, 490, row.label, row.ratio ?? (row.released > 0 ? row.owned / row.released : 0), `${row.owned} / ${row.released}`))
   ctx.fillStyle = '#2b4663'; ctx.font = font(700, 19); ctx.fillText('职阶分布', 626, top + 31)
-  model.classRows.slice(0, 8).forEach((row, i) => drawBar(ctx, 626, top + 70 + i * 27, 500, row.label, row.count, model.maxClass, `${row.count} / ${row.released}`))
+  model.classRows.slice(0, 8).forEach((row, i) => drawBar(ctx, 626, top + 70 + i * 27, 500, row.label, row.ratio ?? (row.released > 0 ? row.count / row.released : 0), `${row.count} / ${row.released}`))
   let sy = top + 300
   ctx.fillStyle = '#304d6b'; ctx.font = font(500, 16)
   ctx.fillText(`已契约 ${model.ownedCount} 位 · Lv.100+ ${model.skills.lv100} · Lv.120 ${model.skills.lv120} · 主动技能 Lv.10 ${model.skills.active10} · 三技能 Lv.10 ${model.skills.all10} · 追加 Lv.10 ${model.skills.append10}`, 48, sy)
@@ -196,7 +209,7 @@ export async function renderAccountReportCanvas(model, { scale = 2 } = {}) {
   ctx.fillStyle = '#2b4663'; ctx.font = font(700, 17); ctx.fillText(`冠位从者（${model.grandServants.length}）`, 716, top + 31)
   model.grandServants.slice(0, 9).forEach((row, i) => { const yy = top + 58 + Math.floor(i / 2) * 24; ctx.fillStyle = '#4f6b86'; ctx.font = font(500, 14); ctx.fillText(clipped(ctx, row.name, 210), 716 + (i % 2) * 220, yy) })
   ctx.fillStyle = '#7c91a9'; ctx.font = font(500, 13)
-  const boards = model.classBoards.map((row) => `${row.id} ${row.unlocked}+${row.locked}`).join(' · ')
+  const boards = model.classBoards.map((row) => `${row.label || row.id} ${row.unlocked}+${row.locked}`).join(' · ')
   ctx.fillText(clipped(ctx, `职阶星图（已点亮+代币锁）：${boards}`, 1040), 68, top + 192)
   ctx.fillStyle = '#8ca0b4'; ctx.font = font(500, 12); ctx.fillText(`普通队伍编成 ${model.teams.length} 支、助战与冠位礼装详情见应用内。`, 68, top + 210)
   y = top + 218 + 28

@@ -27,9 +27,14 @@ const dayInRegion = (timestamp, region) => {
   } catch { return '' }
 }
 const groupDigits = (text) => String(text || '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-const bars = (rows, max, countKey = 'count') => rows.map((row) => {
+const bars = (rows, max, countKey = 'count', shareKey = '') => rows.map((row) => {
   const count = row[countKey] || 0
-  const width = max > 0 ? Math.max(0, Math.min(100, count / max * 100)) : 0
+  // Rarity and class charts pass their own `ratio` (count / released) so a
+  // full collection fills the bar instead of comparing classes against the
+  // largest class. The other distributions keep using the shared maximum.
+  const stored = shareKey === '' ? NaN : Number(row[shareKey])
+  const share = Number.isFinite(stored) ? stored : (max > 0 ? count / max : 0)
+  const width = Math.max(0, Math.min(100, share * 100))
   return `<div class="ar-bar-row"><span class="ar-bar-label">${esc(row.label)}</span><div class="ar-bar-track" aria-hidden="true"><i style="width:${width.toFixed(2)}%"></i></div><span class="ar-bar-value">${esc(row.display ?? fmt(count))}</span></div>`
 }).join('')
 
@@ -41,6 +46,57 @@ const catalogName = (catalog, id, fallback) => {
 const catalogObject = (catalog, id) => { const value = catalogValue(catalog, id); return value && typeof value === 'object' ? value : {} }
 const gameYear = (now, region) => new Date(now + (region === 'JP' ? 9 : 8) * 3600000).getUTCFullYear()
 const sum = (rows, getter) => rows.reduce((total, row) => total + (Number(getter(row)) || 0), 0)
+const shareOf = (count, total) => total > 0 ? Math.max(0, Math.min(1, (Number(count) || 0) / total)) : 0
+
+const FACE_ATLAS = 'https://static.atlasacademy.io'
+const FACE_STAGES = [0, 1, 3, 2]
+const CLASS_BOARD_NAMES = ['剑士', '弓兵', '枪兵', '骑兵', '术阶', '杀阶', '狂阶', 'EXTRA I', 'EXTRA II']
+
+// Atlas exposes ascension faces as f_<id><0..3>.png even though all ascension
+// indices (0–4) exist in the game data; stage 4 (final ascension) lives in
+// suffix 3. Costume selectors (11+) carry a costumeId whose form key (cXXXXXX)
+// is the face-file prefix (e.g. c100130 → f_1001300.png).
+function classBoardLabel(id) {
+  const value = Number(id)
+  if (!Number.isFinite(value)) return '职阶星图'
+  const grand = value >= 10001
+  const name = CLASS_BOARD_NAMES[(grand ? value - 10001 : value - 1)]
+  if (name) return /^EXTRA/.test(name) ? `${name} ${grand ? '冠位星图' : '星图'}` : `${name}${grand ? '冠位星图' : '星图'}`
+  return grand ? `冠位星图 #${value - 10000}` : `职阶星图 #${value}`
+}
+
+function servantFaceCandidates(servantId, catalogServant, record, region = 'CN') {
+  const urls = []
+  const add = (url) => {
+    const value = String(url || '').replace(/@/g, '%40')
+    if (value && !urls.includes(value)) urls.push(value)
+  }
+  const codes = region === 'JP' ? ['JP', 'CN'] : ['CN', 'JP']
+  const id = Number(servantId) || 0
+  const forms = Array.isArray(catalogServant?.forms) ? catalogServant.forms : []
+  const addCostumeFace = (value) => {
+    const form = forms.find((item) => Number(item?.costumeId) === value && /^c\d+$/.test(String(item?.key || '')))
+    const stem = form ? String(form.key).slice(1) : ''
+    if (stem) for (const code of codes) add(`${FACE_ATLAS}/${code}/Faces/f_${stem}0.png`)
+    return Boolean(stem)
+  }
+  if (id) {
+    // The account stores the stage the player actually selected. Zero means
+    // "follow ascension", so it falls through to maxAscension below.
+    for (const field of ['imageLimitCount', 'dispLimitCount']) {
+      const value = Number(record?.[field])
+      if (!Number.isFinite(value) || value <= 0) continue
+      if (value > 10) { addCostumeFace(value); continue }
+      const stage = Math.min(3, value)
+      for (const code of codes) add(`${FACE_ATLAS}/${code}/Faces/f_${id}${stage}.png`)
+    }
+    const ascension = Math.min(3, Math.max(0, Number(record?.maxAscension) || 0))
+    if (record?.maxAscension != null) for (const code of codes) add(`${FACE_ATLAS}/${code}/Faces/f_${id}${ascension}.png`)
+  }
+  add(catalogServant?.face)
+  for (const stage of FACE_STAGES) for (const code of codes) add(`${FACE_ATLAS}/${code}/Faces/f_${id}${stage}.png`)
+  return urls.slice(0, 14)
+}
 
 export function configureAccountReportCatalog({ quests = [] } = {}) { questsCache = Array.isArray(quests) ? quests : [] }
 
@@ -67,11 +123,15 @@ export function buildAccountReportModel(account, {
   const unknownIds = ownedIds.filter((id) => !servantMap.has(Number(id)))
   const records = stats.collection.servantRecords || []
   const recordMap = new Map(records.map((row) => [Number(row.id), row]))
+  // parseAccount keeps the selected ascension/costume display stages on the
+  // account's own servant records (statistics.servantRecords does not).
+  const accountServantMap = new Map((account.servants || []).map((servant) => [Number(servant.id), servant]))
   const grandIds = new Set((stats.grandServants || []).map((row) => Number(row.svtId)))
 
   const rarityRows = [5, 4, 3, 2, 1, 0].map((rarity) => {
     const ownedCount = owned.filter((servant) => Number(servant.rarity) === rarity).length
-    return { label: `${rarity}★`, owned: ownedCount, released: servants.filter((servant) => Number(servant.rarity) === rarity).length }
+    const released = servants.filter((servant) => Number(servant.rarity) === rarity).length
+    return { label: `${rarity}★`, owned: ownedCount, released, ratio: shareOf(ownedCount, released) }
   }).filter((row) => row.owned || row.released)
   const maxRarity = Math.max(1, ...rarityRows.map((row) => row.released))
   const classGroups = new Map()
@@ -81,7 +141,7 @@ export function buildAccountReportModel(account, {
   }
   const classRows = [...classGroups].map(([key, released]) => {
     const count = owned.filter((servant) => (servant.className || 'other') === key).length
-    return { key, label: CLASS_NAMES[key] || key, count, released, display: `${count} / ${released}` }
+    return { key, label: CLASS_NAMES[key] || key, count, released, display: `${count} / ${released}`, ratio: shareOf(count, released) }
   }).sort((a, b) => b.count - a.count || b.released - a.released)
   const maxClass = Math.max(1, ...classRows.map((row) => row.count))
 
@@ -140,15 +200,24 @@ export function buildAccountReportModel(account, {
       grand: grandIds.has(Number(row.id)),
     }
   }).sort((a, b) => b.rarity - a.rarity || b.level - a.level || b.friendship - a.friendship || a.id - b.id)
+  // Lazy-loaded avatars are only attached to the leading roster rows so a
+  // several-hundred-servant table does not create hundreds of image requests.
+  for (const row of roster.slice(0, 30)) {
+    const faceUrls = servantFaceCandidates(row.id, servantMap.get(Number(row.id)), accountServantMap.get(Number(row.id)), region)
+    row.face = faceUrls[0] || ''
+    row.faceFallbacks = faceUrls.slice(1)
+  }
 
   const favorites = []
   for (const [field, role] of [['favoriteSvtId', '中意'], ['pushSvtId', '推荐']]) {
     const id = Number(stats.master?.[field])
     if (!id) continue
     const servant = servantMap.get(id), record = recordMap.get(id)
+    const faceUrls = servantFaceCandidates(id, servant, accountServantMap.get(id), region)
     favorites.push({
       role, id, name: servant?.name || `从者 #${id}`, level: record?.level || 0, np: record?.np || 0,
       bond: record?.friendship || 0, rarity: servant?.rarity || 0, grand: grandIds.has(id),
+      face: faceUrls[0] || '', faceFallbacks: faceUrls.slice(1),
     })
   }
 
@@ -252,7 +321,7 @@ export function buildAccountReportModel(account, {
     ...row, name: servantMap.get(Number(row.svtId))?.name || `从者 #${row.svtId}`,
     equips: (row.equips || []).map((equip) => ({ ...equip, name: ceMap.get(Number(equip.id))?.name || `礼装 #${equip.id}` })),
   })).sort((a, b) => a.graphId - b.graphId)
-  const classBoards = (stats.classBoards || []).map((row) => ({ ...row, label: row.id >= 10001 ? `冠位星图 ${row.id - 10000}` : `职阶星图 #${row.id}` }))
+  const classBoards = (stats.classBoards || []).map((row) => ({ ...row, label: classBoardLabel(row.id) }))
 
   const createdAt = stats.master?.createdAt
   const tenure = createdAt ? Math.max(0, Math.floor((now - createdAt * 1000) / 86400000)) : stats.master?.tenureDays
@@ -308,13 +377,24 @@ const fact = (label, value) => `<div class="ar-fact"><dt>${esc(label)}</dt><dd>$
 const chips = (rows) => `<div class="ar-chips">${rows.map(([label, value]) => `<span><b>${esc(fmt(value))}</b> ${esc(label)}</span>`).join('')}</div>`
 const details = (summary, body, className = '') => `<details class="ar-fold ${className}"><summary>${summary}</summary><div class="ar-fold-body">${body}</div></details>`
 const table = (headers, rows) => `<div class="ar-table-wrap"><table class="ar-table"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
+const avatarHtml = (face, fallbacks, name, className = '') => {
+  if (!face) return ''
+  const initial = Array.from(String(name || '?').trim())[0] || '?'
+  const fallback = (fallbacks || []).filter(Boolean).join('|')
+  // In the app a document-level error listener advances `data-fallbacks`
+  // (the inline handler is skipped so a URL is never consumed twice). When
+  // the report HTML is rendered without app.js, the inline handler is the
+  // complete fallback chain: it swaps `src` until the list is exhausted.
+  const onerror = "if(typeof window.handleAtlasImgError==='function')return;var f=this.getAttribute('data-fallbacks');if(f){var a=f.split('|');this.setAttribute('data-fallbacks',a.slice(1).join('|'));this.src=a[0]}else{this.onerror=null;this.style.display='none'}"
+  return `<span class="ar-avatar ${className}" data-initial="${esc(initial)}"><img src="${esc(face)}" alt="${esc(name)}的头像" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallbacks="${esc(fallback)}" onerror="${esc(onerror)}"></span>`
+}
 
 export function accountReportHtml(model, { hasAccount = false } = {}) {
   if (!model) return hasAccount
     ? `<div class="ar-empty"><strong>这份账号没有可用的统计明细</strong><p>Chaldea userdata 或旧版本保存的账号不包含抽卡、资源和关卡等原始统计表。请重新导入原始抓包（.raw.php / login.php / toplogin 完整文件）；文件会原样留在本机，之后可以从这里重算。</p></div>`
     : `<div class="ar-empty"><strong>还没有可生成的账号纪念册</strong><p>先在「区服与账号」导入原始抓包（.raw.php / login.php / toplogin）或 Chaldea 用户数据；再回到「更多工具 → 账号纪念册」。只有原始抓包包含完整统计明细。</p></div>`
   const m = model
-  const classBars = bars(m.classRows, m.maxClass, 'count')
+  const classBars = bars(m.classRows, m.maxClass, 'count', 'ratio')
   const levelBars = bars(m.levelRows, m.maxLevelBucket, 'count')
   const npBars = bars(m.npRows, m.maxNpBucket, 'count')
   const bondBars = bars(m.bondBuckets, m.maxBondBucket, 'count')
@@ -333,7 +413,7 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
     <div class="ar-chart-card ar-pull-chart"><h4>抽数构成 <small>包含卡池类型区分</small></h4><div class="ar-stack" role="img" aria-label="普通卡池 ${fmt(m.gacha.ordinaryPulls)} 抽，福袋 ${fmt(m.gacha.luckyBagPulls)} 抽"><i style="width:${(100 - luckyShare).toFixed(3)}%"></i><i style="width:${luckyShare.toFixed(3)}%"></i></div><div class="ar-chart-legend"><span><i class="ordinary"></i>普通卡池 <b>${fmt(m.gacha.ordinaryPulls)}</b> 抽</span><span><i class="lucky"></i>福袋 / 有偿石限定 <b>${fmt(m.gacha.luckyBagPulls)}</b> 抽 · ${fmt(m.gacha.luckyBagRecords)} 次</span></div><p class="ar-chart-note">福袋共抽了 ${fmt(m.gacha.luckyBagPulls)} 抽，其中每次含 1 个保底五星，共 ${fmt(m.gacha.luckyBagRecords)} 位。计算普通池出率时只扣除保底的那 1 抽与对应的保底五星，其余福袋抽数仍留在可比抽数中。</p></div>
   </div>`
   const favoriteText = m.favorites.length ? m.favorites.map((row) => `${row.role}：${row.name}`).join(' · ') : '未设置单推 / 中意从者'
-  const favoriteCards = m.favorites.map((row) => `<div class="ar-favorite"><span>${esc(row.role)}从者</span><strong>${esc(row.name)}</strong><small>${esc(row.rarity)}★ · Lv.${fmt(row.level)} · 宝具 ${row.np} · 羁绊 ${row.bond}${row.grand ? ' · 戴冠' : ''}</small></div>`).join('')
+  const favoriteCards = m.favorites.map((row) => `<div class="ar-favorite">${avatarHtml(row.face, row.faceFallbacks, row.name)}<div class="ar-favorite-copy"><span>${esc(row.role)}从者</span><strong>${esc(row.name)}</strong><small>${esc(row.rarity)}★ · Lv.${fmt(row.level)} · 宝具 ${row.np} · 羁绊 ${row.bond}${row.grand ? ' · 戴冠' : ''}</small></div></div>`).join('')
   const supportCards = m.supports.map((deck) => {
     const rows = deck.slots.map((slot) => `<li><span class="ar-support-class">${esc(slot.classLabel)}</span><span class="ar-list-name">${esc(slot.servantName)} <small>Lv.${fmt(slot.level)} · 宝具 ${slot.np} · 技能 ${esc(slot.skills.join('/'))}${slot.grand ? ' · 冠位' : ''}</small></span><strong>${slot.ceName ? esc(slot.ceName) : '未装备礼装'}<small>${slot.ce ? ` Lv.${fmt(slot.ce.level)} 突破${slot.ce.limitCount}` : ''}</small></strong></li>`).join('')
     return `<div class="ar-panel ar-support-card"><h4>${esc(deck.name || `助战编组 #${deck.id}`)} <small>${deck.slots.length} 个已配置栏位</small></h4>${rows ? `<ul class="ar-list">${rows}</ul>` : '<p class="ar-muted">该助战编组未配置从者</p>'}</div>`
@@ -342,7 +422,7 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
   const grandCards = m.grandServants.map((row) => `<div class="ar-panel ar-grand-card"><h4>${esc(row.name)} <small>星图 ${row.graphId} · ${row.exceed > 10 ? '超限' : '冠位'}</small></h4><p>Lv.${fmt(row.level)} · 宝具 ${row.np} · 技能 ${esc(row.skills.join('/'))}</p><p class="ar-muted">${row.equips.length ? row.equips.map((equip) => `${esc(equip.name)} Lv.${fmt(equip.level)}`).join(' · ') : '未装备冠位礼装'}</p></div>`).join('')
   const boardRows = m.classBoards.map((row) => `<tr><td>${esc(row.label)}</td><td class="ar-num">${fmt(row.unlocked)}</td><td class="ar-num">${fmt(row.locked)}</td><td class="ar-num">${fmt(row.unlocked + row.locked)}</td></tr>`).join('')
 
-  const servantRows = m.roster.map((row) => `<tr><td><strong>${esc(row.name)}</strong>${row.grand ? ' <span class="ar-badge">冠位</span>' : ''}</td><td>${esc(row.classLabel)}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${row.np}</td><td class="ar-num">${row.friendship}</td><td class="ar-num">${row.skills.join('/')}${row.append.length ? `<small> / 追 ${row.append.join('/')}</small>` : ''}</td><td class="ar-num">${row.grails || '—'}</td><td class="ar-num">${fmt(row.totalGet)}</td></tr>`).join('')
+  const servantRows = m.roster.map((row) => `<tr><td><span class="ar-roster-name">${avatarHtml(row.face, row.faceFallbacks, row.name, 'ar-roster-avatar')}<strong>${esc(row.name)}</strong>${row.grand ? ' <span class="ar-badge">冠位</span>' : ''}</span></td><td>${esc(row.classLabel)}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${row.np}</td><td class="ar-num">${row.friendship}</td><td class="ar-num">${row.skills.join('/')}${row.append.length ? `<small> / 追 ${row.append.join('/')}</small>` : ''}</td><td class="ar-num">${row.grails || '—'}</td><td class="ar-num">${fmt(row.totalGet)}</td></tr>`).join('')
   const ceRows = m.ce.roster.map((row) => `<tr><td><strong>${esc(row.name)}</strong>${row.isBond ? ' <span class="ar-badge">羁绊礼装</span>' : ''}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.maxLevel)}</td><td class="ar-num">${['未突破', '1 阶段', '2 阶段', '3 阶段', '满破'][Math.min(4, Number(row.maxLimitCount) || 0)] || row.maxLimitCount}</td><td class="ar-num">${fmt(row.copies)}</td></tr>`).join('')
   const itemRowsHtml = m.inventoryItems.map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.type)}</td><td class="ar-num">${fmt(row.count)}</td></tr>`).join('')
   const equipRowsHtml = m.mysticCodes.map((row) => `<tr><td>${row.equipped ? '<span class="ar-badge">当前</span> ' : ''}${esc(row.name)}</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${fmt(row.exp)}</td></tr>`).join('')
@@ -380,7 +460,7 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
         <div class="ar-favorite-row">${favoriteCards || `<p class="ar-muted">${esc(favoriteText)}</p>`}</div>
       </section>
       <section class="ar-section" id="ar-servants">${sectionHead('02', '英灵图鉴', 'COLLECTION', `已契约 ${m.ownedCount} 位${m.ownedUnknown ? `（另有 ${m.ownedUnknown} 位当前数据未收录）` : ''} / 当前已实装 ${m.releasedCount} 位`)}
-        <div class="ar-two-col"><div class="ar-panel"><h4>稀有度分布 <small>持有 / 已实装</small></h4>${bars(m.rarityRows, m.maxRarity, 'owned')}</div><div class="ar-panel"><h4>职阶分布 <small>持有 / 已实装</small></h4>${classBars}</div></div>
+        <div class="ar-two-col"><div class="ar-panel"><h4>稀有度分布 <small>持有 / 已实装</small></h4>${bars(m.rarityRows, m.maxRarity, 'owned', 'ratio')}</div><div class="ar-panel"><h4>职阶分布 <small>持有 / 已实装</small></h4>${classBars}</div></div>
         ${chips([['已契约', m.ownedCount], ['五星从者', m.rarityRows.find((r) => r.label === '5★')?.owned || 0], ['Lv.100+', m.skills.lv100], ['Lv.120', m.skills.lv120], ['主动技能 Lv.10', m.skills.active10], ['三技能 Lv.10', m.skills.all10], ['追加技能 Lv.10', m.skills.append10], ['五星宝具合计', m.ssrCurrentNp], ['已使用圣杯', m.skills.grailUsed], ['追加技能解锁', m.skills.appendUnlocked]])}
         <div class="ar-three-col"><div class="ar-panel"><h4>等级分布</h4>${levelBars}</div><div class="ar-panel"><h4>宝具等级</h4>${npBars}</div><div class="ar-panel"><h4>羁绊等级</h4>${bondBars}</div></div>
         ${details(`<span>全部从者名册</span><small>${fmt(m.roster.length)} 位 · 点击展开</small>`, table(['从者', '职阶', '稀有度', '等级', '宝具', '羁绊', '技能 / 追加', '圣杯', '累计获得'], servantRows), 'ar-roster-fold')}

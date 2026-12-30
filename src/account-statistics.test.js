@@ -155,4 +155,59 @@ assert.equal(gachaModel.gacha.top[0].name, '普通卡池')
 assert.equal(gachaModel.gacha.luckyBags[0].name, '福袋')
 assert.match(accountReportHtml(gachaModel), /普通卡池估算出率|普通池估算出率/)
 
+// Rarity/class bars are measured against each row's own released catalog
+// size (1/2 → 50%, 1/1 → full), while the remaining distributions keep using
+// the shared maximum.
+const barServants = [...servants, { id: 100400, name: '未持有五星', rarity: 5, className: 'saber' }]
+const barModel = buildAccountReportModel(parsed, { servants: barServants, ces })
+const fiveStar = barModel.rarityRows.find((row) => row.label === '5★')
+assert.deepEqual({ owned: fiveStar.owned, released: fiveStar.released, ratio: fiveStar.ratio }, { owned: 1, released: 2, ratio: 0.5 })
+assert.equal(barModel.rarityRows.find((row) => row.label === '4★').ratio, 1)
+assert.equal(barModel.classRows.find((row) => row.label === '剑士').ratio, 0.5)
+const barHtml = accountReportHtml(barModel)
+assert.match(barHtml, /5★<\/span><div class="ar-bar-track" aria-hidden="true"><i style="width:50\.00%">/)
+assert.match(barHtml, /4★<\/span><div class="ar-bar-track" aria-hidden="true"><i style="width:100\.00%">/)
+assert.match(barHtml, /剑士<\/span><div class="ar-bar-track" aria-hidden="true"><i style="width:50\.00%">/)
+assert.match(barHtml, /弓兵<\/span><div class="ar-bar-track" aria-hidden="true"><i style="width:100\.00%">/)
+
+// Class boards are named after their class instead of exposing raw ids.
+const boardStats = {
+  ...parsed.statistics,
+  classBoards: [
+    { id: 1, unlocked: 1, locked: 0 }, { id: 5, unlocked: 2, locked: 1 },
+    { id: 8, unlocked: 3, locked: 0 }, { id: 10001, unlocked: 4, locked: 0 },
+    { id: 10009, unlocked: 5, locked: 1 },
+  ],
+}
+const boardModel = buildAccountReportModel({ ...parsed, statistics: boardStats }, { servants, ces })
+assert.deepEqual(boardModel.classBoards.map((row) => row.label), ['剑士星图', '术阶星图', 'EXTRA I 星图', '剑士冠位星图', 'EXTRA II 冠位星图'])
+const boardHtml = accountReportHtml(boardModel)
+assert.match(boardHtml, /剑士星图/)
+assert.match(boardHtml, /EXTRA II 冠位星图/)
+assert.doesNotMatch(boardHtml, /职阶星图 #1\b|冠位星图 1\b/)
+
+// Favorite cards render a lazy Atlas avatar. The selected display stage is
+// taken from the parsed account record; final ascension (4) maps to Atlas
+// suffix 3, costume selectors use their form key, and catalog face / stage
+// 0,1,3 remain as fallbacks.
+assert.equal(model.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001000.png')
+const stagedAccount = {
+  ...parsed,
+  servants: parsed.servants.map((servant) => servant.id === 100100 ? { ...servant, imageLimitCount: 4, dispLimitCount: 3 } : servant),
+}
+const stagedModel = buildAccountReportModel(stagedAccount, { servants, ces })
+assert.equal(stagedModel.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001003.png')
+assert.ok(stagedModel.favorites[0].faceFallbacks.includes('https://static.atlasacademy.io/CN/Faces/f_1001000.png'))
+assert.ok(stagedModel.favorites[0].faceFallbacks.includes('https://static.atlasacademy.io/JP/Faces/f_1001003.png'))
+const favoriteHtml = accountReportHtml(stagedModel)
+assert.match(favoriteHtml, /class="ar-favorite"><span class="ar-avatar[^"]*" data-initial="蓝"><img src="https:\/\/static\.atlasacademy\.io\/CN\/Faces\/f_1001003\.png"[^>]*loading="lazy"[^>]*data-fallbacks="[^"]*f_1001000\.png/)
+const costumeAccount = {
+  ...parsed,
+  servants: parsed.servants.map((servant) => servant.id === 100100 ? { ...servant, imageLimitCount: 11, dispLimitCount: 11 } : servant),
+}
+const costumeModel = buildAccountReportModel(costumeAccount, {
+  servants: servants.map((servant) => servant.id === 100100 ? { ...servant, forms: [{ key: 'c100130', costumeId: 11 }] } : servant), ces,
+})
+assert.equal(costumeModel.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001300.png')
+
 console.log('account-statistics tests passed')

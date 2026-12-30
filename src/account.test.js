@@ -625,4 +625,43 @@ const fateJson = {
   assert.equal(rec.dispLimitCount, 2)
 }
 
+{
+  const out = parseAccount({
+    cache: {
+      replaced: {
+        userGame: [{ userId: '100144706013', name: '御主一号', lv: 150 }],
+        userSvtCollection: [{ svtId: 100100, status: 2, friendshipRank: 5 }],
+      },
+    },
+  })
+  assert.equal(out.ok, true)
+  assert.equal(out.uid, '100144706013')
+  assert.equal(out.masterName, '御主一号')
+  assert.equal(typeof out.uid, 'string')
+  assert.equal(typeof out.masterName, 'string')
+  assert.equal(out.uid, out.statistics.master.userId)
+  assert.equal(out.masterName, out.statistics.master.name)
+}
+
+{
+  const collection = [{ svtId: 100100, status: 2, friendshipRank: 5 }]
+  const noMaster = parseAccount({ cache: { replaced: { userSvtCollection: collection } } })
+  assert.equal(noMaster.uid, '')
+  assert.equal(noMaster.masterName, '')
+
+  const numeric = parseAccount({
+    cache: { replaced: { userGame: { 100144706013: { userId: 100144706013, name: 123 } }, userSvtCollection: collection } },
+  })
+  assert.equal(numeric.uid, '100144706013')
+  assert.equal(numeric.masterName, '')
+
+  const chaldea = parseAccount({ users: [{ region: 'cn', svtStatus: { 100100: { svtId: 100100, bondLv: 5 } } }] })
+  assert.equal(chaldea.uid, '')
+  assert.equal(chaldea.masterName, '')
+
+  const failed = parseAccount({ foo: 1 })
+  assert.equal(failed.uid, '')
+  assert.equal(failed.masterName, '')
+}
+
 console.log('account tests passed')
