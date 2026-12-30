@@ -186,21 +186,23 @@ assert.match(boardHtml, /剑士星图/)
 assert.match(boardHtml, /EXTRA II 冠位星图/)
 assert.doesNotMatch(boardHtml, /职阶星图 #1\b|冠位星图 1\b/)
 
-// Favorite cards render a lazy Atlas avatar. The selected display stage is
-// taken from the parsed account record; final ascension (4) maps to Atlas
-// suffix 3, costume selectors use their form key, and catalog face / stage
-// 0,1,3 remain as fallbacks.
+// Favorite cards render the full Atlas illustration. The selected display
+// stage comes from the parsed account record; final ascension (4) maps to
+// Atlas graph b@2, while faces keep their own suffix 3 mapping. Costume
+// selectors use their form key, and faces remain last-resort fallbacks.
 assert.equal(model.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001000.png')
+assert.equal(model.favorites[0].art, 'https://static.atlasacademy.io/CN/CharaGraph/100100/100100a%401.png')
 const stagedAccount = {
   ...parsed,
   servants: parsed.servants.map((servant) => servant.id === 100100 ? { ...servant, imageLimitCount: 4, dispLimitCount: 3 } : servant),
 }
 const stagedModel = buildAccountReportModel(stagedAccount, { servants, ces })
 assert.equal(stagedModel.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001003.png')
+assert.equal(stagedModel.favorites[0].art, 'https://static.atlasacademy.io/CN/CharaGraph/100100/100100b%402.png')
 assert.ok(stagedModel.favorites[0].faceFallbacks.includes('https://static.atlasacademy.io/CN/Faces/f_1001000.png'))
 assert.ok(stagedModel.favorites[0].faceFallbacks.includes('https://static.atlasacademy.io/JP/Faces/f_1001003.png'))
 const favoriteHtml = accountReportHtml(stagedModel)
-assert.match(favoriteHtml, /class="ar-favorite"><span class="ar-avatar[^"]*" data-initial="蓝"><img src="https:\/\/static\.atlasacademy\.io\/CN\/Faces\/f_1001003\.png"[^>]*loading="lazy"[^>]*data-fallbacks="[^"]*f_1001000\.png/)
+assert.match(favoriteHtml, /class="ar-favorite"><span class="ar-art[^"]*" data-initial="蓝"><img src="https:\/\/static\.atlasacademy\.io\/CN\/CharaGraph\/100100\/100100b%402\.png"[^>]*data-fallbacks="[^"]*f_1001000\.png/)
 const costumeAccount = {
   ...parsed,
   servants: parsed.servants.map((servant) => servant.id === 100100 ? { ...servant, imageLimitCount: 11, dispLimitCount: 11 } : servant),
@@ -209,5 +211,19 @@ const costumeModel = buildAccountReportModel(costumeAccount, {
   servants: servants.map((servant) => servant.id === 100100 ? { ...servant, forms: [{ key: 'c100130', costumeId: 11 }] } : servant), ces,
 })
 assert.equal(costumeModel.favorites[0].face, 'https://static.atlasacademy.io/CN/Faces/f_1001300.png')
+assert.equal(costumeModel.favorites[0].art, 'https://static.atlasacademy.io/CN/CharaGraph/100130/100130a.png')
+
+// Same-name variants share the illustration of the highest-level variant.
+const sharedNameServants = servants.map((servant) => servant.id === 100200 ? { ...servant, name: '蓝之剑士' } : servant)
+const sharedNameModel = buildAccountReportModel(parsed, { servants: sharedNameServants, ces })
+const sharedRows = sharedNameModel.roster.filter((row) => row.name === '蓝之剑士')
+assert.equal(sharedRows.length, 2)
+assert.ok(sharedRows.every((row) => /\/100100\/100100a%401\.png$/.test(row.art)))
+
+// Equal-level same-name variants pick one of the tied illustrations.
+const tiedStats = { ...parsed.statistics, collection: { ...parsed.statistics.collection,
+  servantRecords: parsed.statistics.collection.servantRecords.map((row) => row.id === 100200 ? { ...row, level: 120 } : row) } }
+const tiedModel = buildAccountReportModel({ ...parsed, statistics: tiedStats }, { servants: sharedNameServants, ces })
+assert.match(tiedModel.favorites[0].art, /\/CharaGraph\/(?:100100\/100100|100200\/100200)a%401\.png$/)
 
 console.log('account-statistics tests passed')

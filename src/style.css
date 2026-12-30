@@ -2415,6 +2415,15 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-avatar { position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 52px; height: 52px; overflow: hidden; border: 1px solid #cddcee; border-radius: 11px; background: linear-gradient(145deg, #eef5ff, #d8e8fb); color: #315f9d; font: 700 19px/1 "Microsoft YaHei", sans-serif; }
 .ar-avatar::before { content: attr(data-initial); }
 .ar-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.ar-art { position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 48px; height: 68px; overflow: hidden; border: 1px solid #d0dfef; border-radius: 10px; background: linear-gradient(150deg, #f5f9ff, #dceafb); color: #7c97b5; font-size: 18px; }
+.ar-art::before { content: attr(data-initial); }
+.ar-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.ar-favorite .ar-art { width: 104px; height: 146px; border-radius: 13px; font-size: 28px; }
+.ar-favorite-copy { align-self: center; }
+.ar-roster-art { width: 34px; height: 48px; border-radius: 8px; font-size: 13px; }
+.ar-row-art { width: 36px; height: 52px; border-radius: 8px; font-size: 13px; align-self: center; }
+.ar-grand-art { width: 58px; height: 82px; border-radius: 10px; margin-bottom: 6px; }
+.ar-recipient-list { margin-top: 5px; margin-bottom: 13px; }
 .ar-favorite .ar-avatar { width: 64px; height: 64px; border-radius: 13px; font-size: 23px; }
 .ar-roster-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .ar-roster-avatar { width: 26px; height: 26px; border-radius: 7px; font-size: 12px; }

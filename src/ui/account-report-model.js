@@ -98,6 +98,46 @@ function servantFaceCandidates(servantId, catalogServant, record, region = 'CN')
   return urls.slice(0, 14)
 }
 
+function servantIllustrationCandidates(servantId, catalogServant, record, region = 'CN') {
+  const urls = []
+  const add = (url) => {
+    const value = String(url || '').replace(/@/g, '%40')
+    if (value && !urls.includes(value)) urls.push(value)
+  }
+  const codes = region === 'JP' ? ['JP', 'CN'] : ['CN', 'JP']
+  const id = Number(servantId) || 0
+  const forms = Array.isArray(catalogServant?.forms) ? catalogServant.forms : []
+  const addAscension = (value) => {
+    const stage = Math.max(1, Math.min(4, Number(value) || 1))
+    const suffix = ['a@1', 'a@2', 'b@1', 'b@2'][stage - 1]
+    for (const code of codes) add(`${FACE_ATLAS}/${code}/CharaGraph/${id}/${id}${suffix}.png`)
+  }
+  const addCostume = (value) => {
+    const form = forms.find((item) => Number(item?.costumeId) === Number(value) && /^c\d+$/.test(String(item?.key || '')))
+    const stem = form ? String(form.key).slice(1) : ''
+    if (!stem) return false
+    for (const code of codes) add(`${FACE_ATLAS}/${code}/CharaGraph/${stem}/${stem}a.png`)
+    return true
+  }
+  if (id) {
+    // Prefer the stage selected on the account, then the remaining
+    // ascensions as image-load fallbacks. Costume selectors (>10) use the
+    // catalog form key as the Atlas illustration directory.
+    for (const field of ['imageLimitCount', 'dispLimitCount']) {
+      const value = Number(record?.[field])
+      if (!Number.isFinite(value) || value <= 0) continue
+      if (value > 10) addCostume(value)
+      else addAscension(value)
+    }
+    const maxAscension = Number(record?.maxAscension)
+    if (Number.isFinite(maxAscension)) addAscension(maxAscension + 1)
+    for (const value of [1, 2, 3, 4]) addAscension(value)
+  }
+  // Faces are the last-resort fallback for unusual/incomplete Atlas data.
+  for (const url of servantFaceCandidates(servantId, catalogServant, record, region)) add(url)
+  return urls.slice(0, 24)
+}
+
 export function configureAccountReportCatalog({ quests = [] } = {}) { questsCache = Array.isArray(quests) ? quests : [] }
 
 export function buildAccountReportModel(account, {
@@ -200,8 +240,30 @@ export function buildAccountReportModel(account, {
       grand: grandIds.has(Number(row.id)),
     }
   }).sort((a, b) => b.rarity - a.rarity || b.level - a.level || b.friendship - a.friendship || a.id - b.id)
-  // Lazy-loaded avatars are only attached to the leading roster rows so a
-  // several-hundred-servant table does not create hundreds of image requests.
+  // One representative illustration per servant name. If the account owns
+  // several same-name variants, prefer the highest-level one; ties are picked
+  // randomly once per report so every section shows the same representative.
+  const illustrationByName = new Map()
+  const sameName = new Map()
+  for (const row of roster) {
+    if (!sameName.has(row.name)) sameName.set(row.name, [])
+    sameName.get(row.name).push(row)
+  }
+  for (const [name, rows] of sameName) {
+    const highest = Math.max(...rows.map((row) => Number(row.level) || 0))
+    const tied = rows.filter((row) => (Number(row.level) || 0) === highest)
+    const chosen = tied[Math.floor(Math.random() * tied.length)] || rows[0]
+    const urls = servantIllustrationCandidates(chosen.id, servantMap.get(Number(chosen.id)), accountServantMap.get(Number(chosen.id)) || recordMap.get(Number(chosen.id)), region)
+    illustrationByName.set(name, { art: urls[0] || '', artFallbacks: urls.slice(1), sourceId: chosen.id })
+  }
+  const illustrationFor = (id, name) => {
+    const picked = illustrationByName.get(name)
+    if (picked) return { art: picked.art, artFallbacks: picked.artFallbacks }
+    const urls = servantIllustrationCandidates(id, servantMap.get(Number(id)), accountServantMap.get(Number(id)) || recordMap.get(Number(id)), region)
+    return { art: urls[0] || '', artFallbacks: urls.slice(1) }
+  }
+  for (const row of roster) Object.assign(row, illustrationFor(row.id, row.name))
+  // Lazy-loaded faces remain as compact fallbacks for the leading roster rows.
   for (const row of roster.slice(0, 30)) {
     const faceUrls = servantFaceCandidates(row.id, servantMap.get(Number(row.id)), accountServantMap.get(Number(row.id)), region)
     row.face = faceUrls[0] || ''
@@ -214,10 +276,12 @@ export function buildAccountReportModel(account, {
     if (!id) continue
     const servant = servantMap.get(id), record = recordMap.get(id)
     const faceUrls = servantFaceCandidates(id, servant, accountServantMap.get(id), region)
+    const name = servant?.name || `从者 #${id}`
     favorites.push({
-      role, id, name: servant?.name || `从者 #${id}`, level: record?.level || 0, np: record?.np || 0,
+      role, id, name, level: record?.level || 0, np: record?.np || 0,
       bond: record?.friendship || 0, rarity: servant?.rarity || 0, grand: grandIds.has(id),
       face: faceUrls[0] || '', faceFallbacks: faceUrls.slice(1),
+      ...illustrationFor(id, name),
     })
   }
 
@@ -300,27 +364,40 @@ export function buildAccountReportModel(account, {
     const meta = catalogObject(commandCodeCatalog, row.id)
     return { ...row, name: meta.name || commandCodeName(row.id), rarity: Number(meta.rarity) || 0 }
   }).sort((a, b) => b.rarity - a.rarity || b.count - a.count || a.id - b.id)
-  const coins = (stats.resources?.coins || []).map((row) => ({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` }))
-  const grailRecipients = records.filter((row) => row.grails > 0).map((row) => ({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` })).sort((a, b) => b.grails - a.grails)
-  const lanternRecipients = records.filter((row) => row.lanterns > 0).map((row) => ({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` })).sort((a, b) => b.lanterns - a.lanterns)
+  const withArt = (row) => {
+    const name = row.name || servantMap.get(Number(row.id))?.name || `从者 #${row.id}`
+    return { ...row, name, ...illustrationFor(row.id, name) }
+  }
+  const coins = (stats.resources?.coins || []).map((row) => withArt({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` }))
+  const grailRecipients = records.filter((row) => row.grails > 0).map((row) => withArt({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` })).sort((a, b) => b.grails - a.grails)
+  const lanternRecipients = records.filter((row) => row.lanterns > 0).map((row) => withArt({ ...row, name: servantMap.get(Number(row.id))?.name || `从者 #${row.id}` })).sort((a, b) => b.lanterns - a.lanterns)
 
   const supports = (stats.supports || (stats.supportDecks || []).map((deck) => ({ ...deck, slots: [] }))).map((deck) => ({
-    ...deck, slots: (deck.slots || []).filter((slot) => slot.svtId > 0).map((slot) => ({
-      ...slot, classLabel: SUPPORT_CLASSES[slot.classId] || `职阶 #${slot.classId}`,
-      servantName: servantMap.get(Number(slot.svtId))?.name || `从者 #${slot.svtId}`,
-      ceName: slot.ce ? (ceMap.get(Number(slot.ce.id))?.name || `礼装 #${slot.ce.id}`) : '',
-    })),
+    ...deck, slots: (deck.slots || []).filter((slot) => slot.svtId > 0).map((slot) => {
+      const servantName = servantMap.get(Number(slot.svtId))?.name || `从者 #${slot.svtId}`
+      return {
+        ...slot, classLabel: SUPPORT_CLASSES[slot.classId] || `职阶 #${slot.classId}`, servantName,
+        ceName: slot.ce ? (ceMap.get(Number(slot.ce.id))?.name || `礼装 #${slot.ce.id}`) : '',
+        ...illustrationFor(slot.svtId, servantName),
+      }
+    }),
   }))
   const teams = (stats.teams || []).map((team) => ({
-    ...team, members: (team.members || []).map((member) => ({
-      ...member, name: member.svtId ? (servantMap.get(Number(member.svtId))?.name || `从者 #${member.svtId}`) : `助战 #${member.followerId}`,
-      ceNames: (member.ceIds || []).map((id) => ceMap.get(Number(id))?.name || `礼装 #${id}`),
-    })),
+    ...team, members: (team.members || []).map((member) => {
+      const name = member.svtId ? (servantMap.get(Number(member.svtId))?.name || `从者 #${member.svtId}`) : `助战 #${member.followerId}`
+      return {
+        ...member, name, ceNames: (member.ceIds || []).map((id) => ceMap.get(Number(id))?.name || `礼装 #${id}`),
+        ...(member.svtId ? illustrationFor(member.svtId, name) : { art: '', artFallbacks: [] }),
+      }
+    }),
   }))
-  const grandServants = (stats.grandServants || []).map((row) => ({
-    ...row, name: servantMap.get(Number(row.svtId))?.name || `从者 #${row.svtId}`,
-    equips: (row.equips || []).map((equip) => ({ ...equip, name: ceMap.get(Number(equip.id))?.name || `礼装 #${equip.id}` })),
-  })).sort((a, b) => a.graphId - b.graphId)
+  const grandServants = (stats.grandServants || []).map((row) => {
+    const name = servantMap.get(Number(row.svtId))?.name || `从者 #${row.svtId}`
+    return {
+      ...row, name, equips: (row.equips || []).map((equip) => ({ ...equip, name: ceMap.get(Number(equip.id))?.name || `礼装 #${equip.id}` })),
+      ...illustrationFor(row.svtId, name),
+    }
+  }).sort((a, b) => a.graphId - b.graphId)
   const classBoards = (stats.classBoards || []).map((row) => ({ ...row, label: classBoardLabel(row.id) }))
 
   const createdAt = stats.master?.createdAt
@@ -388,6 +465,13 @@ const avatarHtml = (face, fallbacks, name, className = '') => {
   const onerror = "if(typeof window.handleAtlasImgError==='function')return;var f=this.getAttribute('data-fallbacks');if(f){var a=f.split('|');this.setAttribute('data-fallbacks',a.slice(1).join('|'));this.src=a[0]}else{this.onerror=null;this.style.display='none'}"
   return `<span class="ar-avatar ${className}" data-initial="${esc(initial)}"><img src="${esc(face)}" alt="${esc(name)}的头像" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallbacks="${esc(fallback)}" onerror="${esc(onerror)}"></span>`
 }
+const artHtml = (art, fallbacks, name, className = '') => {
+  if (!art) return ''
+  const initial = Array.from(String(name || '?').trim())[0] || '?'
+  const fallback = (fallbacks || []).filter(Boolean).join('|')
+  const onerror = "if(typeof window.handleAtlasImgError==='function')return;var f=this.getAttribute('data-fallbacks');if(f){var a=f.split('|');this.setAttribute('data-fallbacks',a.slice(1).join('|'));this.src=a[0]}else{this.onerror=null;this.style.display='none'}"
+  return `<span class="ar-art ${className}" data-initial="${esc(initial)}"><img src="${esc(art)}" alt="${esc(name)}立绘" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallbacks="${esc(fallback)}" onerror="${esc(onerror)}"></span>`
+}
 
 export function accountReportHtml(model, { hasAccount = false } = {}) {
   if (!model) return hasAccount
@@ -413,24 +497,26 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
     <div class="ar-chart-card ar-pull-chart"><h4>抽数构成 <small>包含卡池类型区分</small></h4><div class="ar-stack" role="img" aria-label="普通卡池 ${fmt(m.gacha.ordinaryPulls)} 抽，福袋 ${fmt(m.gacha.luckyBagPulls)} 抽"><i style="width:${(100 - luckyShare).toFixed(3)}%"></i><i style="width:${luckyShare.toFixed(3)}%"></i></div><div class="ar-chart-legend"><span><i class="ordinary"></i>普通卡池 <b>${fmt(m.gacha.ordinaryPulls)}</b> 抽</span><span><i class="lucky"></i>福袋 / 有偿石限定 <b>${fmt(m.gacha.luckyBagPulls)}</b> 抽 · ${fmt(m.gacha.luckyBagRecords)} 次</span></div><p class="ar-chart-note">福袋共抽了 ${fmt(m.gacha.luckyBagPulls)} 抽，其中每次含 1 个保底五星，共 ${fmt(m.gacha.luckyBagRecords)} 位。计算普通池出率时只扣除保底的那 1 抽与对应的保底五星，其余福袋抽数仍留在可比抽数中。</p></div>
   </div>`
   const favoriteText = m.favorites.length ? m.favorites.map((row) => `${row.role}：${row.name}`).join(' · ') : '未设置单推 / 中意从者'
-  const favoriteCards = m.favorites.map((row) => `<div class="ar-favorite">${avatarHtml(row.face, row.faceFallbacks, row.name)}<div class="ar-favorite-copy"><span>${esc(row.role)}从者</span><strong>${esc(row.name)}</strong><small>${esc(row.rarity)}★ · Lv.${fmt(row.level)} · 宝具 ${row.np} · 羁绊 ${row.bond}${row.grand ? ' · 戴冠' : ''}</small></div></div>`).join('')
+  const favoriteCards = m.favorites.map((row) => `<div class="ar-favorite">${artHtml(row.art, row.artFallbacks, row.name, 'ar-favorite-art')}<div class="ar-favorite-copy"><span>${esc(row.role)}从者</span><strong>${esc(row.name)}</strong><small>${esc(row.rarity)}★ · Lv.${fmt(row.level)} · 宝具 ${row.np} · 羁绊 ${row.bond}${row.grand ? ' · 戴冠' : ''}</small></div></div>`).join('')
   const supportCards = m.supports.map((deck) => {
-    const rows = deck.slots.map((slot) => `<li><span class="ar-support-class">${esc(slot.classLabel)}</span><span class="ar-list-name">${esc(slot.servantName)} <small>Lv.${fmt(slot.level)} · 宝具 ${slot.np} · 技能 ${esc(slot.skills.join('/'))}${slot.grand ? ' · 冠位' : ''}</small></span><strong>${slot.ceName ? esc(slot.ceName) : '未装备礼装'}<small>${slot.ce ? ` Lv.${fmt(slot.ce.level)} 突破${slot.ce.limitCount}` : ''}</small></strong></li>`).join('')
+    const rows = deck.slots.map((slot) => `<li>${artHtml(slot.art, slot.artFallbacks, slot.servantName, 'ar-row-art')}<span class="ar-support-class">${esc(slot.classLabel)}</span><span class="ar-list-name">${esc(slot.servantName)} <small>Lv.${fmt(slot.level)} · 宝具 ${slot.np} · 技能 ${esc(slot.skills.join('/'))}${slot.grand ? ' · 冠位' : ''}</small></span><strong>${slot.ceName ? esc(slot.ceName) : '未装备礼装'}<small>${slot.ce ? ` Lv.${fmt(slot.ce.level)} 突破${slot.ce.limitCount}` : ''}</small></strong></li>`).join('')
     return `<div class="ar-panel ar-support-card"><h4>${esc(deck.name || `助战编组 #${deck.id}`)} <small>${deck.slots.length} 个已配置栏位</small></h4>${rows ? `<ul class="ar-list">${rows}</ul>` : '<p class="ar-muted">该助战编组未配置从者</p>'}</div>`
   }).join('') || '<p class="ar-muted">这份抓包没有保存助战编组数据</p>'
-  const teamCards = m.teams.map((team) => `<div class="ar-panel ar-team-card"><h4>${esc(team.name || `队伍 ${team.no}`)} <small>队伍 ${String(team.no).padStart(2, '0')}</small></h4><ul class="ar-list">${team.members.map((member) => `<li><span class="ar-list-name">${esc(member.name)} <small>${member.svtId ? `Lv.${fmt(member.level)} · 宝具 ${member.np}` : '助战位'}</small></span><strong>${member.ceNames.length ? esc(member.ceNames.join(' / ')) : '未装备礼装'}</strong></li>`).join('')}</ul></div>`).join('') || '<p class="ar-muted">这份抓包没有保存普通队伍编成</p>'
-  const grandCards = m.grandServants.map((row) => `<div class="ar-panel ar-grand-card"><h4>${esc(row.name)} <small>星图 ${row.graphId} · ${row.exceed > 10 ? '超限' : '冠位'}</small></h4><p>Lv.${fmt(row.level)} · 宝具 ${row.np} · 技能 ${esc(row.skills.join('/'))}</p><p class="ar-muted">${row.equips.length ? row.equips.map((equip) => `${esc(equip.name)} Lv.${fmt(equip.level)}`).join(' · ') : '未装备冠位礼装'}</p></div>`).join('')
+  const teamCards = m.teams.map((team) => `<div class="ar-panel ar-team-card"><h4>${esc(team.name || `队伍 ${team.no}`)} <small>队伍 ${String(team.no).padStart(2, '0')}</small></h4><ul class="ar-list">${team.members.map((member) => `<li>${artHtml(member.art, member.artFallbacks, member.name, 'ar-row-art')}<span class="ar-list-name">${esc(member.name)} <small>${member.svtId ? `Lv.${fmt(member.level)} · 宝具 ${member.np}` : '助战位'}</small></span><strong>${member.ceNames.length ? esc(member.ceNames.join(' / ')) : '未装备礼装'}</strong></li>`).join('')}</ul></div>`).join('') || '<p class="ar-muted">这份抓包没有保存普通队伍编成</p>'
+  const grandCards = m.grandServants.map((row) => `<div class="ar-panel ar-grand-card">${artHtml(row.art, row.artFallbacks, row.name, 'ar-grand-art')}<h4>${esc(row.name)} <small>星图 ${row.graphId} · ${row.exceed > 10 ? '超限' : '冠位'}</small></h4><p>Lv.${fmt(row.level)} · 宝具 ${row.np} · 技能 ${esc(row.skills.join('/'))}</p><p class="ar-muted">${row.equips.length ? row.equips.map((equip) => `${esc(equip.name)} Lv.${fmt(equip.level)}`).join(' · ') : '未装备冠位礼装'}</p></div>`).join('')
   const boardRows = m.classBoards.map((row) => `<tr><td>${esc(row.label)}</td><td class="ar-num">${fmt(row.unlocked)}</td><td class="ar-num">${fmt(row.locked)}</td><td class="ar-num">${fmt(row.unlocked + row.locked)}</td></tr>`).join('')
 
-  const servantRows = m.roster.map((row) => `<tr><td><span class="ar-roster-name">${avatarHtml(row.face, row.faceFallbacks, row.name, 'ar-roster-avatar')}<strong>${esc(row.name)}</strong>${row.grand ? ' <span class="ar-badge">冠位</span>' : ''}</span></td><td>${esc(row.classLabel)}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${row.np}</td><td class="ar-num">${row.friendship}</td><td class="ar-num">${row.skills.join('/')}${row.append.length ? `<small> / 追 ${row.append.join('/')}</small>` : ''}</td><td class="ar-num">${row.grails || '—'}</td><td class="ar-num">${fmt(row.totalGet)}</td></tr>`).join('')
+  const servantRows = m.roster.map((row) => `<tr><td><span class="ar-roster-name">${artHtml(row.art, row.artFallbacks, row.name, 'ar-roster-art')}<strong>${esc(row.name)}</strong>${row.grand ? ' <span class="ar-badge">冠位</span>' : ''}</span></td><td>${esc(row.classLabel)}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${row.np}</td><td class="ar-num">${row.friendship}</td><td class="ar-num">${row.skills.join('/')}${row.append.length ? `<small> / 追 ${row.append.join('/')}</small>` : ''}</td><td class="ar-num">${row.grails || '—'}</td><td class="ar-num">${fmt(row.totalGet)}</td></tr>`).join('')
   const ceRows = m.ce.roster.map((row) => `<tr><td><strong>${esc(row.name)}</strong>${row.isBond ? ' <span class="ar-badge">羁绊礼装</span>' : ''}</td><td class="ar-num">${esc(row.rarity)}★</td><td class="ar-num">Lv.${fmt(row.maxLevel)}</td><td class="ar-num">${['未突破', '1 阶段', '2 阶段', '3 阶段', '满破'][Math.min(4, Number(row.maxLimitCount) || 0)] || row.maxLimitCount}</td><td class="ar-num">${fmt(row.copies)}</td></tr>`).join('')
   const itemRowsHtml = m.inventoryItems.map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.type)}</td><td class="ar-num">${fmt(row.count)}</td></tr>`).join('')
   const equipRowsHtml = m.mysticCodes.map((row) => `<tr><td>${row.equipped ? '<span class="ar-badge">当前</span> ' : ''}${esc(row.name)}</td><td class="ar-num">Lv.${fmt(row.level)}</td><td class="ar-num">${fmt(row.exp)}</td></tr>`).join('')
   const commandRowsHtml = m.commandCodes.map((row) => `<tr><td>${esc(row.name)}</td><td class="ar-num">${row.rarity ? row.rarity + '★' : '—'}</td><td class="ar-num">${fmt(row.count)}</td></tr>`).join('')
-  const coinRowsHtml = m.coins.slice(0, 30).map((row) => `<li><span class="ar-list-name">${esc(row.name)}</span><strong>${fmt(row.count)}<small> 枚</small></strong></li>`).join('')
+  const coinRowsHtml = m.coins.slice(0, 30).map((row) => `<li>${artHtml(row.art, row.artFallbacks, row.name, 'ar-row-art')}<span class="ar-list-name">${esc(row.name)}</span><strong>${fmt(row.count)}<small> 枚</small></strong></li>`).join('')
   const grailText = m.grailRecipients.length ? m.grailRecipients.map((row) => `${row.name} ×${row.grails}`).join(' · ') : '暂无圣杯使用记录'
   const lanternText = m.lanternRecipients.length ? m.lanternRecipients.map((row) => `${row.name} ×${row.lanterns}`).join(' · ') : '暂无梦火使用记录'
-  const bondTopRows = m.bonds.top.map((row, index) => `<li><span class="ar-list-no">${String(index + 1).padStart(2, '0')}</span><span class="ar-list-name">${esc(row.name)} <small>${row.classLabel} · Lv.${fmt(row.level)} · 宝具 ${row.np}</small></span><strong>羁绊 ${row.friendship}</strong></li>`).join('') || '<li class="ar-muted">暂无羁绊 10 以上的从者</li>'
+  const grailRowsHtml = m.grailRecipients.map((row) => `<li>${artHtml(row.art, row.artFallbacks, row.name, 'ar-row-art')}<span class="ar-list-name">${esc(row.name)}</span><strong>×${fmt(row.grails)}</strong></li>`).join('') || '<li class="ar-muted">暂无圣杯使用记录</li>'
+  const lanternRowsHtml = m.lanternRecipients.map((row) => `<li>${artHtml(row.art, row.artFallbacks, row.name, 'ar-row-art')}<span class="ar-list-name">${esc(row.name)}</span><strong>×${fmt(row.lanterns)}</strong></li>`).join('') || '<li class="ar-muted">暂无梦火使用记录</li>'
+  const bondTopRows = m.bonds.top.map((row, index) => `<li>${artHtml(row.art, row.artFallbacks, row.name, 'ar-row-art')}<span class="ar-list-no">${String(index + 1).padStart(2, '0')}</span><span class="ar-list-name">${esc(row.name)} <small>${row.classLabel} · Lv.${fmt(row.level)} · 宝具 ${row.np}</small></span><strong>羁绊 ${row.friendship}</strong></li>`).join('') || '<li class="ar-muted">暂无羁绊 10 以上的从者</li>'
   const questGroups = [
     ['permanent_free', '常驻周回', '普通 / 主线 / 修炼场等当前常驻关卡'],
     ['event_free', '活动自由本', '活动期间开放的周回关卡'],
@@ -488,7 +574,7 @@ export function accountReportHtml(model, { hasAccount = false } = {}) {
       <section class="ar-section" id="ar-resources">${sectionHead('06', '成长资源', 'RESOURCES')}
         <div class="ar-resource-grid">${resourceCards}</div>
         <p class="ar-footnote">资源使用量按当前可追溯记录计算，并非完整的终身消耗账本。${m.master.qp ? ` 当前 QP：${esc(groupDigits(m.master.qp))}。` : ''}</p>
-        <div class="ar-two-col ar-resource-details"><div class="ar-panel"><h4>圣杯去向 <small>按当前记录</small></h4><p class="ar-note-text">${esc(grailText)}</p><h4>梦火去向</h4><p class="ar-note-text">${esc(lanternText)}</p></div><div class="ar-panel"><h4>全部持有素材 <small>${fmt(m.inventoryItems.length)} 种</small></h4>${details(`<span>展开素材库存</span><small>${fmt(m.inventoryItems.length)} 种</small>`, table(['素材', '类型', '数量'], itemRowsHtml))}</div></div>
+ <div class="ar-two-col ar-resource-details"><div class="ar-panel"><h4>圣杯去向 <small>按当前记录</small></h4><ul class="ar-list ar-recipient-list">${grailRowsHtml}</ul><h4>梦火去向</h4><ul class="ar-list ar-recipient-list">${lanternRowsHtml}</ul></div><div class="ar-panel"><h4>全部持有素材 <small>${fmt(m.inventoryItems.length)} 种</small></h4>${details(`<span>展开素材库存</span><small>${fmt(m.inventoryItems.length)} 种</small>`, table(['素材', '类型', '数量'], itemRowsHtml))}</div></div>
         <div class="ar-panel"><h4>从者硬币 <small>按英灵币种统计，前 30 位</small></h4><ol class="ar-list ar-coin-list">${coinRowsHtml || '<li class="ar-muted">暂无硬币记录</li>'}</ol></div>
       </section>
       <section class="ar-section" id="ar-equips">${sectionHead('07', '魔术礼装与指令纹章', 'MYSTIC CODES & COMMAND CODES', `魔术礼装 ${fmt(m.mysticCodes.length)} 件 · 纹章 ${fmt(m.commandCodes.length)} 种`)}
