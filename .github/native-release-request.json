@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-30-mobile-keepsake-fixes-v2.1.41",
+  "request": "2026-12-30-keepsake-illustrations-v2.1.42",
   "refresh_data": false,
-  "reason": "手机端原始抓包/统计JSON下载、纪念册移动端换行/条形进度、同UID账号按昵称合并更新、收藏从者头像、职阶星图名称修复。"
+  "reason": "纪念册中凡展示从者的位置统一放立绘；同名从者取最高等级版本，等级相同随机；优先账号选定阶段/灵衣，失败逐级回退。"
 }
