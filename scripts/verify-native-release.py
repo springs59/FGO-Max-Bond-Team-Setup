@@ -1,5 +1,5 @@
 """Check the actual staged EXE/APK and updater files before public release."""
-import hashlib,json,os,struct,zipfile
+import hashlib,json,os,re,struct,zipfile
 from pathlib import Path
 ROOT=Path('release')
 u16=lambda b,p:struct.unpack_from('<H',b,p)[0]
@@ -62,6 +62,10 @@ def verify():
     version=os.environ['RELEASE_VERSION'];code=int(os.environ['ANDROID_VERSION_CODE']);source=os.environ['SOURCE_SHA']
     update=json.loads((ROOT/'native-update.json').read_text())
     assert update['version']==version and update['androidCode']==code
+    notes=Path('docs/native-release.md').read_text(encoding='utf-8')
+    headings=re.findall(r'^本次发布（([0-9.]+)）：',notes,re.M)
+    assert headings==[version],('Release notes must contain only the current version',headings,version)
+    assert update['notes'].lstrip().startswith(version+'：'),('Updater notes must start with the current version',version)
     sums={name:h for h,name in (line.split() for line in (ROOT/'SHA256SUMS.txt').read_text().splitlines())}
     for platform,a in update['assets'].items():
         p=ROOT/a['name'];assert p.stat().st_size==a['size'];assert sha(p)==a['sha256']==sums[a['name']]
