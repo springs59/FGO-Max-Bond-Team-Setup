@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-28-file-backed-captures-v2.1.39",
+  "request": "2026-12-30-desktop-geetest-origin-v2.1.40",
   "refresh_data": false,
-  "reason": "改为文件存储：验证码登录原始响应体完整写入本地 captures 文件夹，同名文件覆盖最新；账号仅保存文件引用，报告按需读取文件；导入直接读取所选文件；保留下载/另存为导出。"
+  "reason": "修复电脑端账号密码登录验证码一直卡在加载组件的问题：验证码沙箱允许 Electron app://fgo 父级来源，并完成桌面端真实加载与握手验证。"
 }
