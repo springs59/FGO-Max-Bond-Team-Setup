@@ -5,7 +5,7 @@
   let validParent = false;
   try {
     const url = new URL(parentOrigin);
-    validParent = url.origin === parentOrigin && ["https:", "http:"].includes(url.protocol);
+    validParent = url.origin === parentOrigin && ["https:", "http:", "app:"].includes(url.protocol);
   } catch (_) { /* 没有正确配置时禁止启动。 */ }
   let nonce = "", started = false, finished = false;
   const text = value => typeof value === "string" && value.length > 0 && value.length <= 1024 &&
