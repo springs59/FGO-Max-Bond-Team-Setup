@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-30-keepsake-image-mode-v2.1.43",
+  "request": "2026-12-30-mobile-gacha-chart-fix-v2.1.44",
   "refresh_data": false,
-  "reason": "账号纪念册所有从者展示位置支持图片，新增立绘/头像/不显示设置；优化打开纪念册和切换图片的流畅度及图片加载。"
+  "reason": "修复手机端纪念册召唤记录中，普通卡池出率区域文字被挤成一字一行的问题。"
 }
