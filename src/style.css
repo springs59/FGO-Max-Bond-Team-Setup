@@ -2503,7 +2503,6 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-unpair > .ar-section { min-width: 0; }
 .ar-bond .ar-list { columns: 2; column-gap: 26px; }
 .ar-bond .ar-list li { break-inside: avoid; }
-.ar-gacha-charts { grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { .ar-bond .ar-list { columns: 1; } }
 /* Android WebView: dynamic viewport units may be unsupported on older system
    WebViews. Keep vh fallbacks and let the dialog itself bound a touch-scrollable body. */
