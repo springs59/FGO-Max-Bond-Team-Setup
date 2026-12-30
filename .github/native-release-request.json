@@ -1,5 +1,5 @@
 {
-  "request": "2026-12-30-desktop-geetest-origin-v2.1.40",
+  "request": "2026-12-30-mobile-keepsake-fixes-v2.1.41",
   "refresh_data": false,
-  "reason": "修复电脑端账号密码登录验证码一直卡在加载组件的问题：验证码沙箱允许 Electron app://fgo 父级来源，并完成桌面端真实加载与握手验证。"
+  "reason": "手机端原始抓包/统计JSON下载、纪念册移动端换行/条形进度、同UID账号按昵称合并更新、收藏从者头像、职阶星图名称修复。"
 }
