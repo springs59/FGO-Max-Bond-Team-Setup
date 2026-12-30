@@ -2159,6 +2159,9 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-dialog-kicker { display: block; color: #3970bd; font: 700 11px/1.3 Arial, sans-serif; letter-spacing: .18em; }
 .ar-dialog-head h2 { margin: 2px 0 0; color: #193857; font-size: 24px; line-height: 1.25; letter-spacing: .04em; }
 .ar-dialog-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ar-image-mode { display: inline-flex; align-items: center; gap: 6px; color: #4b6784; font-size: 12px; white-space: nowrap; }
+.ar-image-mode select { min-height: 38px; padding: 5px 8px; border: 1px solid #c8d6e8; border-radius: 8px; background: #fff; color: #24425f; font: inherit; font-size: 13px; }
+.ar-image-mode select:focus-visible { outline: 3px solid #9ec4ff; outline-offset: 2px; }
 .ar-dialog-actions button, .ar-raw-actions button { min-height: 38px; padding: 7px 13px; border: 1px solid #c8d6e8; border-radius: 8px; background: #fff; color: #24425f; font: inherit; font-size: 13px; cursor: pointer; }
 .ar-dialog-actions button:hover, .ar-raw-actions button:hover { border-color: #7aa5da; background: #f4f9ff; }
 .ar-dialog-actions button:focus-visible, .ar-raw-actions button:focus-visible { outline: 3px solid #9ec4ff; outline-offset: 2px; }
@@ -2273,6 +2276,8 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
   .ar-dialog-kicker { display: none; }
   .ar-dialog-actions { width: 100%; }
   .ar-dialog-actions button { flex: 1 1 auto; }
+  .ar-image-mode { width: 100%; justify-content: space-between; }
+  .ar-image-mode select { flex: 1; }
   .ar-raw-bar { padding: 10px 14px; }
   .ar-raw-actions { width: 100%; }
   .ar-raw-actions button { flex: 1 1 auto; }
@@ -2422,7 +2427,9 @@ html[data-layout="single"] .workspace-panel { scroll-margin-top: 110px; }
 .ar-favorite-copy { align-self: center; }
 .ar-roster-art { width: 34px; height: 48px; border-radius: 8px; font-size: 13px; }
 .ar-row-art { width: 36px; height: 52px; border-radius: 8px; font-size: 13px; align-self: center; }
+.ar-row-face { width: 36px; height: 36px; border-radius: 8px; font-size: 13px; align-self: center; }
 .ar-grand-art { width: 58px; height: 82px; border-radius: 10px; margin-bottom: 6px; }
+.ar-grand-face { width: 64px; height: 64px; border-radius: 10px; margin-bottom: 6px; font-size: 22px; }
 .ar-recipient-list { margin-top: 5px; margin-bottom: 13px; }
 .ar-favorite .ar-avatar { width: 64px; height: 64px; border-radius: 13px; font-size: 23px; }
 .ar-roster-name { display: flex; align-items: center; gap: 7px; min-width: 0; }

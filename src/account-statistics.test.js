@@ -226,4 +226,20 @@ const tiedStats = { ...parsed.statistics, collection: { ...parsed.statistics.col
 const tiedModel = buildAccountReportModel({ ...parsed, statistics: tiedStats }, { servants: sharedNameServants, ces })
 assert.match(tiedModel.favorites[0].art, /\/CharaGraph\/(?:100100\/100100|100200\/100200)a%401\.png$/)
 
+// The image-mode option swaps every servant display to faces or removes the
+// image markup entirely (without leaving an initial-letter placeholder).
+const faceModeHtml = accountReportHtml(stagedModel, { imageMode: 'face' })
+assert.match(faceModeHtml, /class="ar-avatar[^"]*"[^>]*>.*?Faces\/f_1001003\.png/s)
+assert.doesNotMatch(faceModeHtml, /CharaGraph/)
+const noImageHtml = accountReportHtml(stagedModel, { imageMode: 'none' })
+assert.doesNotMatch(noImageHtml, /class="ar-(?:art|avatar)/)
+assert.doesNotMatch(noImageHtml, /data-initial=/)
+
+// The roster in the dialog starts as a placeholder; all rows are generated
+// only after the user opens it, while the standalone report keeps full rows.
+const deferredHtml = accountReportHtml(stagedModel, { deferRoster: true })
+assert.match(deferredHtml, /data-ar-roster-body/)
+assert.match(deferredHtml, /展开后加载全部从者名册/)
+assert.doesNotMatch(deferredHtml, /ar-roster-art/)
+
 console.log('account-statistics tests passed')

@@ -1,10 +1,11 @@
 import { saveBlob } from '../../native/shared/file-save.js'
 import { renderAccountReportCanvas } from './account-report-canvas.js'
 import {
-  ACCOUNT_REPORT_VERSION, buildAccountReportModel, accountReportHtml, configureAccountReportCatalog,
+  ACCOUNT_REPORT_VERSION, buildAccountReportModel, accountReportHtml, accountReportRosterRowsHtml, configureAccountReportCatalog,
 } from './account-report-model.js'
+import { loadAccountImageMode, normalizeAccountImageMode, saveAccountImageMode } from './account-image-mode.js'
 
-export { ACCOUNT_REPORT_VERSION, buildAccountReportModel, accountReportHtml, configureAccountReportCatalog }
+export { ACCOUNT_REPORT_VERSION, buildAccountReportModel, accountReportHtml, accountReportRosterRowsHtml, configureAccountReportCatalog }
 
 const atlasRegion = (region) => region === 'JP' ? 'JP' : 'CN'
 const bulkCache = new Map()
@@ -75,8 +76,9 @@ export async function openAccountReportDialog({
   const dialog = document.createElement('dialog')
   dialog.className = 'account-report-dialog'
   dialog.setAttribute('aria-label', '账号纪念册')
+  let imageMode = loadAccountImageMode()
   dialog.innerHTML = `<header class="ar-dialog-head"><div><span class="ar-dialog-kicker">ACCOUNT KEEPSAKE</span><h2>账号纪念册</h2></div>
-    <div class="ar-dialog-actions"><button type="button" data-ar-export="json">统计 JSON</button><button type="button" data-ar-export="png" class="primary">保存 PNG</button><button type="button" data-ar-close>关闭</button></div></header>
+    <div class="ar-dialog-actions"><label class="ar-image-mode"><span>从者图片</span><select data-ar-image-mode aria-label="从者图片显示方式"><option value="art"${imageMode === 'art' ? ' selected' : ''}>立绘</option><option value="face"${imageMode === 'face' ? ' selected' : ''}>头像</option><option value="none"${imageMode === 'none' ? ' selected' : ''}>不显示</option></select></label><button type="button" data-ar-export="json">统计 JSON</button><button type="button" data-ar-export="png" class="primary">保存 PNG</button><button type="button" data-ar-close>关闭</button></div></header>
     <div class="ar-raw-bar"></div><div class="ar-status" role="status" aria-live="polite"></div>
     <div class="ar-scroll"><div class="ar-report-host"></div></div>`
   document.body.append(dialog)
@@ -92,9 +94,26 @@ export async function openAccountReportDialog({
   let model = null
 
   const paint = () => {
+    const openDetails = [...host.querySelectorAll('details')].map((details, index) => details.open ? index : -1).filter((index) => index >= 0)
     model = buildAccountReportModel(currentAccount, { servants, ces, quests, ...labels, ...catalogs })
     dialog.__accountReportModel = model
-    host.innerHTML = accountReportHtml(model, { hasAccount: Boolean(currentAccount) })
+    host.innerHTML = accountReportHtml(model, { hasAccount: Boolean(currentAccount), imageMode, deferRoster: true })
+    const loadRoster = (details) => {
+      if (!details.open || details.dataset.loaded || !model) return
+      const body = details.querySelector('[data-ar-roster-body]')
+      if (!body) return
+      body.innerHTML = accountReportRosterRowsHtml(model, { imageMode })
+      details.dataset.loaded = '1'
+    }
+    host.querySelectorAll('[data-ar-roster-fold]').forEach((details) => {
+      details.addEventListener('toggle', () => loadRoster(details))
+    })
+    for (const index of openDetails) {
+      const details = host.querySelectorAll('details')[index]
+      if (!details) continue
+      details.open = true
+      if (details.hasAttribute('data-ar-roster-fold')) loadRoster(details)
+    }
     dialog.querySelectorAll('[data-ar-export]').forEach((button) => { button.disabled = !model })
     rawBar.innerHTML = rawBarHtml(currentRaw)
     rawBar.classList.toggle('has-file', Boolean(currentRaw))
@@ -123,21 +142,31 @@ export async function openAccountReportDialog({
     const questIds = (s.quests?.top || []).map((row) => row.questId)
     const equipIds = (s.resources?.equips || []).map((row) => row.equipId || row.id)
     const tasks = [
-      loadGachaCatalog(region).then((map) => { if (token === loadingToken) { catalogs.gachaCatalog = map; repaint() } }),
-      loadGachaNames(gachaIds, region).then((map) => { if (token === loadingToken) { labels.gachaNames = map; repaint() } }),
-      loadQuestNames(questIds, region).then((map) => { if (token === loadingToken) { labels.questNames = map; repaint() } }),
-      loadEquipCatalog(equipIds, region).then((map) => { if (token === loadingToken) { catalogs.equipCatalog = map; repaint() } }),
-      loadItemCatalog(region).then((map) => { if (token === loadingToken) { catalogs.itemCatalog = map; repaint() } }),
-      loadCommandCodeCatalog(region).then((map) => { if (token === loadingToken) { catalogs.commandCodeCatalog = map; repaint() } }),
-      loadObtainsCatalog().then((map) => { if (token === loadingToken) { catalogs.obtainsCatalog = map; repaint() } }),
+      loadGachaCatalog(region).then((map) => { if (token === loadingToken) catalogs.gachaCatalog = map }),
+      loadGachaNames(gachaIds, region).then((map) => { if (token === loadingToken) labels.gachaNames = map }),
+      loadQuestNames(questIds, region).then((map) => { if (token === loadingToken) labels.questNames = map }),
+      loadEquipCatalog(equipIds, region).then((map) => { if (token === loadingToken) catalogs.equipCatalog = map }),
+      loadItemCatalog(region).then((map) => { if (token === loadingToken) catalogs.itemCatalog = map }),
+      loadCommandCodeCatalog(region).then((map) => { if (token === loadingToken) catalogs.commandCodeCatalog = map }),
+      loadObtainsCatalog().then((map) => { if (token === loadingToken) catalogs.obtainsCatalog = map }),
     ]
     await Promise.allSettled(tasks)
+    // Rebuild once after all optional catalog requests settle. Rebuilding on
+    // every response recreated every servant <img> and made opening the report
+    // choppy, especially on mobile.
+    if (token === loadingToken) repaint()
   }
   loadSupplemental()
 
   dialog.querySelector('[data-ar-close]')?.addEventListener('click', () => dialog.close())
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close() })
   dialog.addEventListener('close', () => dialog.remove())
+  dialog.querySelector('[data-ar-image-mode]')?.addEventListener('change', (event) => {
+    imageMode = normalizeAccountImageMode(event.target.value)
+    saveAccountImageMode(imageMode)
+    repaint()
+    setStatus(imageMode === 'none' ? '已隐藏所有从者图片' : imageMode === 'face' ? '已切换为从者头像' : '已切换为从者立绘')
+  })
 
   dialog.addEventListener('click', async (event) => {
     const target = event.target.closest('button')
